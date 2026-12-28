@@ -1,0 +1,5 @@
+split,races,examples
+train,41,32793
+validation,5,3633
+final_train,46,36426
+test,24,18474

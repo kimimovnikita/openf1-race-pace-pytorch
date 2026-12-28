@@ -1,0 +1,30 @@
+# Keep only the verified OpenF1 snapshot alongside the code
+/data/*
+/outputs/
+/openf1_project/
+*.pkl
+!/data/openf1_2023_2025.pkl
+*.pt
+*.pth
+*.npy
+
+# Local environments and developer tools
+.venv/
+venv/
+.env
+.env.*
+kaggle.json
+.kaggle/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
