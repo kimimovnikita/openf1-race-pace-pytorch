@@ -2,9 +2,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from openf1_pace.config import INPUTS, KEY, LAP_TARGET, SECTOR_TARGETS
+from openf1_pace.config import INPUTS, KEY, LAP_TARGET, SECTOR_TARGETS, TRAFFIC_STUDY
 from openf1_pace.evaluation import driver_periods, forecast, measures
 from openf1_pace.features import encode, fit_encoder, numeric_features, split_data, targets
+from openf1_pace.inference import compare_samples, predict_traffic
+from openf1_pace.storage import TrafficModels
 from openf1_pace.training import Models, fit_network
 
 
@@ -34,6 +36,37 @@ def test_model_round_trip(windows, tmp_path):
     after = forecast(windows[INPUTS], Models.load(tmp_path))
     pd.testing.assert_frame_equal(before, after)
     np.testing.assert_allclose(after.sector, after[["pred_S1", "pred_S2", "pred_S3"]].sum(axis=1))
+
+
+def test_traffic_models_round_trip(windows, tmp_path):
+    features = TRAFFIC_STUDY.features["traffic"]
+    windows[features] = 0.0
+    windows["front_gap"] = [1.0, 0.5, 2.0, np.nan, 3.2]
+    networks = {}
+    for seed in (7, 19):
+        net, encoder, _ = fit_network(windows, "sector", epochs=1, seed=seed, features=features)
+        networks[seed] = net
+    models = TrafficModels(networks, encoder)
+    models.save(tmp_path)
+    restored = TrafficModels.load(tmp_path)
+    assert restored.encoder == encoder
+    inputs = windows[KEY + INPUTS + features]
+    pd.testing.assert_frame_equal(predict_traffic(inputs, models), predict_traffic(inputs, restored))
+
+
+def test_sample_comparison_averages_errors_not_predictions():
+    predictions = pd.DataFrame(
+        {
+            LAP_TARGET: [90.0, 100.0],
+            "last": [92.0, 106.0],
+            "sector_traffic_7": [89.0, 96.0],
+            "sector_traffic_19": [91.0, 104.0],
+        }
+    )
+    report = compare_samples(predictions, pd.Series([True, False])).set_index("sample")
+    assert report.loc["filtered", "MAE_s"] == 1
+    assert report.loc["history_only", "MAE_s"] == 2.5
+    assert report.loc["history_only", "gain_vs_last_pct"] == 37.5
 
 
 def test_metrics_in_seconds():

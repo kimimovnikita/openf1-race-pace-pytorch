@@ -20,3 +20,4 @@ else:
     DEFAULT_OUTPUT = Path.home() / "openf1-pace" / "outputs"
 
 DEFAULT_SOURCE = DATA_DIR / DATASET.filename
+TRAFFIC_MODELS = PROJECT_ROOT / "models" / "traffic"

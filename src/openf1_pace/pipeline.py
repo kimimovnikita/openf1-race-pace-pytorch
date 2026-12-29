@@ -35,13 +35,16 @@ from .data import RawData, collect_examples, feature_tables, load_bundle, raw_su
 from .evaluation import Baseline, driver_periods, evaluate, score_sectors
 from .experiments import Study, run_study
 from .features import Splits, split_data
+from .inference import SampleComparison, evaluate_samples
 from .reporting import (
     save_baseline,
     save_feature_study,
+    save_sample_comparison,
     save_tables,
     save_teams,
     save_traffic_study,
 )
+from .storage import TrafficModels
 from .teams import TeamReport, team_report
 from .telemetry import RaceTelemetry, load_teams, load_telemetry
 from .traffic import add_traffic, traffic_coverage
@@ -57,6 +60,7 @@ class Experiments:
     traffic: Study
     traffic_tables: dict[str, pd.DataFrame]
     traffic_features: pd.DataFrame
+    samples: SampleComparison
     teams: TeamReport
 
 
@@ -134,6 +138,16 @@ def check_shared_predictions(features: Study, traffic: Study) -> None:
         )
 
 
+def check_traffic_predictions(samples: SampleComparison, reference: pd.DataFrame) -> None:
+    """Сверяю прогнозы на общей части двух выборок для каждого seed."""
+    selected = samples.predictions.loc[samples.predictions.filtered].reset_index(drop=True)
+    pd.testing.assert_frame_equal(selected[KEY], reference[KEY].reset_index(drop=True))
+    columns = [f"sector_traffic_{seed}" for seed in STUDY.seeds]
+    np.testing.assert_allclose(
+        selected[columns], reference[columns], rtol=0, atol=STUDY.history_tolerance_s
+    )
+
+
 def run_experiments(
     data: pd.DataFrame,
     raw: RawData,
@@ -164,6 +178,10 @@ def run_experiments(
             atol=STUDY.history_tolerance_s,
             rtol=0,
         )
+    if traffic_study.traffic_models is None:
+        raise ValueError("Нет обученных сетей с обоими интервалами")
+    samples = evaluate_samples(raw, calendar, telemetry, traffic.test, traffic_study.traffic_models)
+    check_traffic_predictions(samples, traffic_study.predictions)
     traffic_features = traffic_data[KEY + PEERS + FRONT + REAR + DRS + PEDALS]
     teams = team_report(
         traffic_study.predictions, rosters, traffic.test, baseline.predictions, calendar
@@ -174,6 +192,7 @@ def run_experiments(
         traffic=traffic_study,
         traffic_tables=traffic_reports,
         traffic_features=traffic_features,
+        samples=samples,
         teams=teams,
     )
 
@@ -204,10 +223,26 @@ def run(
         save_traffic_study(
             output / "traffic", study.traffic, study.traffic_tables, study.traffic_features
         )
+        save_sample_comparison(output / "traffic", study.samples)
         save_teams(output / "teams", study.teams)
         logger.info(
-            "MAE с темпом соперников и обоими интервалами: %.5f с",
-            study.traffic.summary.set_index("variant").at["traffic", "MAE_s"],
+            "MAE с обоими интервалами, с\n%s", study.samples.metrics.round(5).to_string(index=False)
         )
     logger.info("Результаты сохранены в %s", output.resolve())
     return baseline.predictions, baseline.metrics, baseline.driver
+
+
+def run_prediction(source: Path, model_dir: Path, output: Path) -> SampleComparison:
+    """Воспроизводит оба результата по сохранённым сетям без обучения."""
+    models = TrafficModels.load(model_dir)
+    raw, calendar = load_bundle(source)
+    season = calendar.loc[calendar.year.eq(DATASET.test_year)]
+    telemetry = load_telemetry(source.parent / DATASET.traffic_file, season)
+    test, _ = prepare_data(raw, season)
+    result = evaluate_samples(raw, calendar, telemetry, test.sort_values(KEY), models)
+    save_sample_comparison(output, result)
+    logger.info(
+        "MAE с обоими интервалами, с\n%s", result.metrics.round(5).to_string(index=False)
+    )
+    logger.info("Результаты сохранены в %s", output.resolve())
+    return result

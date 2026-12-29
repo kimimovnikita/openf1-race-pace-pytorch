@@ -10,6 +10,7 @@ from .config import FEATURE_STUDY, KEY, LAP_TARGET, STUDY, TRAINING, Experiment
 from .evaluation import measures
 from .features import Splits
 from .model import predict
+from .storage import TrafficModels
 from .training import best_epoch, configure_torch, fit_network
 
 logger = logging.getLogger(__name__)
@@ -76,14 +77,22 @@ def evaluate_variants(
     test: pd.DataFrame,
     validation: pd.DataFrame,
     experiment: Experiment = FEATURE_STUDY,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame, TrafficModels | None]:
     """Повторное обучение на всех гонках до тестового сезона с фиксированным числом эпох."""
     rows, columns = [], {}
+    traffic_models = None
     for (mode, variant), runs in validation.groupby(["mode", "variant"], sort=False):
         for run in runs.itertuples(index=False):
             net, enc, _ = fit_network(
                 dev, mode, run.epochs, seed=run.seed, features=experiment.features[variant]
             )
+            if mode == "sector" and variant == "traffic":
+                #все сети обучаются на одной выборке, поэтому для них достаточно одного encoder
+                if traffic_models is None:
+                    traffic_models = TrafficModels(networks={}, encoder=enc)
+                if traffic_models.encoder != enc:
+                    raise ValueError("Разные параметры подготовки признаков для разных seed")
+                traffic_models.networks[run.seed] = net
             prediction = predict(net, test, mode, enc).sum(axis=1)
             rows.append(
                 dict(
@@ -100,7 +109,7 @@ def evaluate_variants(
     expected = len(experiment.modes) * len(experiment.features) * len(STUDY.seeds)
     if predictions.isna().any().any() or len(columns) != expected:
         raise ValueError("Неполный набор прогнозов")
-    return compare_baseline(pd.DataFrame(rows)), predictions
+    return compare_baseline(pd.DataFrame(rows)), predictions, traffic_models
 
 
 def summarize_scores(scores: pd.DataFrame, val_mae: pd.DataFrame) -> pd.DataFrame:
@@ -131,10 +140,19 @@ class Study:
     scores: pd.DataFrame
     predictions: pd.DataFrame
     summary: pd.DataFrame
+    traffic_models: TrafficModels | None = None
 
 
 def run_study(parts: Splits, experiment: Experiment = FEATURE_STUDY) -> Study:
     validation = validate_variants(parts.train, parts.val, experiment)
     val_mae = validation_table(validation, experiment)
-    scores, predictions = evaluate_variants(parts.dev, parts.test, validation, experiment)
-    return Study(validation, scores, predictions, summarize_scores(scores, val_mae))
+    scores, predictions, traffic_models = evaluate_variants(
+        parts.dev, parts.test, validation, experiment
+    )
+    return Study(
+        validation=validation,
+        scores=scores,
+        predictions=predictions,
+        summary=summarize_scores(scores, val_mae),
+        traffic_models=traffic_models,
+    )

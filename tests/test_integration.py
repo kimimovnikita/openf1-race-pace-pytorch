@@ -6,9 +6,9 @@ import pandas as pd
 import pytest
 
 from openf1_pace.cleaning import check_pair
-from openf1_pace.config import INPUTS, KEY
+from openf1_pace.config import INPUTS, KEY, LAP_TARGET, STUDY
 from openf1_pace.evaluation import forecast
-from openf1_pace.pipeline import run
+from openf1_pace.pipeline import run, run_prediction
 from openf1_pace.training import Models
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,3 +36,19 @@ def test_training_results_and_model_reload(tmp_path):
     replay = forecast(test, Models.load(tmp_path / "models")).reset_index(drop=True)
     expected = predictions[replay.columns].head(100).reset_index(drop=True)
     pd.testing.assert_frame_equal(replay, expected, rtol=0, atol=1e-8)
+
+
+@pytest.mark.integration
+def test_saved_traffic_models_reproduce_both_samples(tmp_path):
+    result = run_prediction(DATA, ROOT / "models" / "traffic", tmp_path)
+    reports = ROOT / "reports" / "traffic"
+    expected = pd.read_csv(reports / "sample_comparison.csv")
+    saved = pd.read_csv(tmp_path / "sample_comparison.csv")
+    pd.testing.assert_frame_equal(saved, expected, rtol=0, atol=1e-7)
+
+    predictions = result.predictions.loc[result.predictions.filtered]
+    scores = pd.read_csv(reports / "test_by_seed.csv").query("variant == 'traffic'")
+    for seed in STUDY.seeds:
+        error = (predictions[f"sector_traffic_{seed}"] - predictions[LAP_TARGET]).abs()
+        expected_mae = scores.loc[scores.seed.eq(seed), "MAE_s"].item()
+        assert error.mean() == pytest.approx(expected_mae, abs=1e-7, rel=0)

@@ -7,6 +7,7 @@ from matplotlib.figure import Figure
 
 from .evaluation import Baseline
 from .experiments import Study
+from .inference import SampleComparison
 from .plots import (
     plot_comparison,
     plot_feature_gains,
@@ -77,9 +78,19 @@ def save_feature_study(directory: Path, study: Study, tables: dict[str, pd.DataF
 def save_traffic_study(
     directory: Path, study: Study, tables: dict[str, pd.DataFrame], features: pd.DataFrame
 ) -> None:
+    if study.traffic_models is None:
+        raise ValueError("Нет обученных сетей с обоими интервалами")
+    study.traffic_models.save(directory.parent / "models" / "traffic")
     save_study(directory, study, tables)
     features.to_csv(directory / "features.csv.gz", compression="gzip", index=False)
     save_figure(plot_traffic_gains(study.scores), directory / "traffic_gains.png")
+
+
+def save_sample_comparison(directory: Path, result: SampleComparison) -> None:
+    save_tables(directory, {"sample_comparison": result.metrics})
+    result.predictions.to_csv(
+        directory / "extended_predictions.csv.gz", compression="gzip", index=False
+    )
 
 
 def save_teams(directory: Path, report: TeamReport) -> None:

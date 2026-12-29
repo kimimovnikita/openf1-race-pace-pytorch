@@ -108,8 +108,14 @@ def normal_laps(data: pd.DataFrame) -> pd.Series:
     )
 
 
-def make_examples(data: pd.DataFrame, race: Race) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """В одном окне все круги принадлежат одному отрезку одного пилота."""
+def make_examples(
+    data: pd.DataFrame, race: Race, *, require_normal_target: bool = True
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Собираю историю одного пилота на одном комплекте шин.
+
+    Для основной выборки проверяю ещё и четвёртый круг. Для расширенной оценки
+    достаточно знать его время, чтобы посчитать ошибку.
+    """
     data = data.sort_values(["driver_number", "lap_number"]).copy()
     data["normal"] = normal_laps(data)
     by_driver = data.groupby("driver_number", sort=False)
@@ -122,12 +128,16 @@ def make_examples(data: pd.DataFrame, race: Race) -> tuple[pd.DataFrame, pd.Data
     rows["last_lap"] = by_driver["lap_number"].shift()
     rows["compound"] = by_driver["compound"].shift()
     rows["tyre_age_at_finish"] = by_driver["tyre_age_at_finish"].shift()
-    keep = data["normal"].copy()
+    last_stint = by_driver["stint_number"].shift()
+    if require_normal_target:
+        keep = data["normal"] & data["stint_number"].eq(last_stint)
+    else:
+        keep = data["lap_duration"].gt(0) & data["lap_duration"].lt(float("inf"))
     for lag in LAGS:
         keep &= by_driver["normal"].shift(lag).eq(True)
         keep &= by_driver["lap_number"].shift(lag).eq(data["lap_number"] - lag)
         #после пита состав может остаться тем же, поэтому сравниваю номера отрезков
-        keep &= by_driver["stint_number"].shift(lag).eq(data["stint_number"])
+        keep &= by_driver["stint_number"].shift(lag).eq(last_stint)
         for col in TIMES:
             rows[f"{col}_prev{lag}"] = by_driver[col].shift(lag)
     for col in TIMES:
@@ -137,7 +147,7 @@ def make_examples(data: pd.DataFrame, race: Race) -> tuple[pd.DataFrame, pd.Data
 
 
 def collect_examples(
-    raw: RawData, calendar: pd.DataFrame
+    raw: RawData, calendar: pd.DataFrame, *, require_normal_target: bool = True
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Собираю примеры для всех пилотов. Отдельно оставляю статистику и флаги кругов."""
     all_rows, race_log, lap_flags = [], [], []
@@ -146,7 +156,7 @@ def collect_examples(
         tables = raw[race.session_key]
         joined = prepare_laps(tables["laps"], tables["pit"], tables["stints"])
         marked = mark_control(joined, tables["race_control"])
-        rows, labelled = make_examples(marked, race)
+        rows, labelled = make_examples(marked, race, require_normal_target=require_normal_target)
         all_rows.append(rows)
         flags = labelled[
             [

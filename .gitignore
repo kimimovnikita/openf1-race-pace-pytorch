@@ -7,6 +7,7 @@
 !/data/traffic_2023_2025.zip
 !/data/openf1_rosters_2025.csv
 *.pt
+!/models/traffic/sector_*.pt
 *.pth
 *.npy
 
