@@ -204,12 +204,14 @@ def plot_traffic_gains(scores: pd.DataFrame) -> Figure:
         yticks=range(len(names)),
         yticklabels=[TRAFFIC_STUDY.labels[v] for v in names],
         xlim=(-limit, limit),
-        xlabel="Снижение MAE, мс",
+        xlabel="Снижение MAE относительно сети с темпом соперников, мс",
         title="Секторная сеть за 2025 год",
     )
     ax.invert_yaxis()
     ax.spines[["top", "right", "left"]].set_visible(False)
-    fig.tight_layout()
+    ax.tick_params(axis="y", length=0, pad=6)
+    fig.text(0.5, 0.02, "Точки — отдельные запуски. Столбцы — среднее по пяти запускам.", ha="center")
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     return fig
 
 
@@ -221,14 +223,17 @@ def plot_teams(teams: pd.DataFrame, group: pd.Series, total: float) -> Figure:
     for ax, metric, title in zip(axes, ["mae_s", "without_ms"], titles):
         values = teams[metric] if metric == "mae_s" else -teams[metric]
         bars = ax.barh(teams.index, values, height=0.68, color=colors)
-        ax.bar_label(bars, fmt="%.3f" if metric == "mae_s" else "%+.2f", padding=4)
+        if metric == "mae_s":
+            ax.bar_label(bars, fmt="%.3f", label_type="center", color="white")
+        else:
+            ax.bar_label(bars, fmt="%+.2f", padding=4)
         ax.set_title(title, fontsize=11)
         ax.set_axisbelow(True)
         ax.grid(axis="x", alpha=0.2)
         ax.spines[["top", "right", "left"]].set_visible(False)
         ax.tick_params(axis="both", length=0)
     axes[0].invert_yaxis()
-    axes[0].set_xlim(0, teams.mae_s.max() * 1.18)
+    axes[0].set_xlim(0, teams.mae_s.max() * 1.05)
     axes[0].axvline(total, color="#242d38", linewidth=1.2, linestyle="--", zorder=0)
     axes[1].axvline(0, color="#242d38", linewidth=1)
     limit = teams.without_ms.abs().max() * 1.4
