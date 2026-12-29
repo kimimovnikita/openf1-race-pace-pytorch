@@ -1,9 +1,11 @@
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from openf1_pace import experiments
 from openf1_pace.cli import parse_args
 from openf1_pace.config import KEY, LAPS, SPEED, SPEED_POINTS
 from openf1_pace.context import field_pace, race_features, stability_features
@@ -87,3 +89,17 @@ def test_model_comparison_pairs_the_same_seed():
     assert validation_table(scores)["direct"].idxmin() == "base"
     with pytest.raises(ValueError, match="seed"):
         compare_baseline(scores.iloc[1:])
+
+
+def test_error_threshold_changes_the_metric_and_summary_headers(monkeypatch):
+    monkeypatch.setattr(experiments, "STUDY", replace(experiments.STUDY, error_limit_s=0.25))
+    metrics = experiments.lap_metrics(pd.Series([90.0, 90.0]), np.array([90.25, 90.4]))
+    assert metrics["within_025_pct"] == 50
+    assert "within_05_pct" not in metrics
+
+    scores = pd.DataFrame(
+        [dict(mode=mode, variant="base", seed=1, **metrics) for mode in ("direct", "sector")]
+    )
+    paired = compare_baseline(scores)
+    summary = experiments.summarize_scores(paired, validation_table(scores))
+    assert summary.loc[0, "within_025_pct"] == 50

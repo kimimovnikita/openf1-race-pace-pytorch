@@ -1,6 +1,6 @@
 """Разметка периодов нейтрализации по времени сообщений дирекции гонки."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 import pandas as pd
@@ -119,6 +119,47 @@ class ControlState:
         return self.vsc_ended(events[index])
 
 
+@dataclass
+class ControlTimeline:
+    """Хранит текущий режим, завершённые периоды и моменты рестартов."""
+
+    active: ControlState | None = None
+    periods: list[Period] = field(default_factory=list)
+    restarts: list[pd.Timestamp] = field(default_factory=list)
+
+    def finish(self, end: pd.Timestamp, *, resumed: bool) -> None:
+        if self.active is None:
+            return
+        self.periods.append((self.active.start, end, self.active.mode))
+        #при смене режима гонка ещё не возобновилась, а после VSC нет отдельного рестарта
+        if resumed and self.active.mode != "VSC":
+            self.restarts.append(end)
+        self.active = None
+
+    def process(self, events: list[Event], index: int, starts: pd.Series) -> None:
+        event = events[index]
+        #лидер мог пересечь линию старта до следующего сообщения дирекции
+        if self.active and self.active.boundary is not None and event.time >= self.active.boundary:
+            self.finish(self.active.boundary, resumed=True)
+
+        mode = deployed(event)
+        if mode is not None:
+            if self.active and self.active.mode == mode:
+                return
+            self.finish(event.time, resumed=False)
+            self.active = ControlState(mode, event.time)
+        elif self.active and self.active.ends_at(events, index, starts):
+            self.finish(event.time, resumed=True)
+
+    def finish_race(self, race_end: pd.Timestamp) -> None:
+        if self.active is None:
+            return
+        if self.active.boundary is not None:
+            self.finish(self.active.boundary, resumed=True)
+        else:
+            self.finish(max(self.active.start, race_end), resumed=False)
+
+
 def control_periods(
     control: pd.DataFrame, data: pd.DataFrame
 ) -> tuple[list[Period], list[pd.Timestamp]]:
@@ -127,34 +168,12 @@ def control_periods(
     race_end = data["date_end"].max()
     if pd.isna(race_end):
         raise ValueError("No lap has a valid end time")
-    starts = data.groupby("lap_number")["date_start"].min()
-    periods: list[Period] = []
-    restarts: list[pd.Timestamp] = []
-    state = None
-    for i, event in enumerate(events):
-        if state and state.boundary is not None and event.time >= state.boundary:
-            periods.append((state.start, state.boundary, state.mode))
-            restarts.append(state.boundary)
-            state = None
-
-        mode = deployed(event)
-        if mode:
-            if state and state.mode == mode:
-                continue
-            if state:
-                periods.append((state.start, event.time, state.mode))
-            state = ControlState(mode, event.time)
-        elif state and state.ends_at(events, i, starts):
-            periods.append((state.start, event.time, state.mode))
-            if state.mode != "VSC":
-                restarts.append(event.time)
-            state = None
-    if state:
-        end = state.boundary if state.boundary is not None else max(state.start, race_end)
-        periods.append((state.start, end, state.mode))
-        if state.boundary is not None:
-            restarts.append(end)
-    return periods, restarts
+    leader_starts = data.groupby("lap_number")["date_start"].min()
+    timeline = ControlTimeline()
+    for index in range(len(events)):
+        timeline.process(events, index, leader_starts)
+    timeline.finish_race(race_end)
+    return timeline.periods, timeline.restarts
 
 
 def mark_control(data: pd.DataFrame, control: pd.DataFrame) -> pd.DataFrame:

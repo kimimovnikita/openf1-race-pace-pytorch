@@ -52,10 +52,12 @@ def test_one_bad_lap_removes_four_overlapping_examples(prepared, race):
     prepared.loc[prepared.lap_number.eq(5), "duration_sector_1"] += 0.1
     frame, _ = make_examples(prepared, race)
     coverage = pd.DataFrame([dict(year=2025, session_key=10, circuit="test", examples=len(frame))])
-    laps, sectors, audit, decisions, counts = clean_examples(*feature_tables(frame), coverage)
+    cleaned = clean_examples(*feature_tables(frame), coverage)
+    audit = cleaned.lap_audit
     assert audit.loc[audit.sector_mismatch, "lap_number"].tolist() == [5]
-    assert laps.target_lap.tolist() == sectors.target_lap.tolist() == [9]
-    assert decisions.technical_lap.sum() == counts.removed.sum() == 4
+    assert cleaned.lap_time.target_lap.tolist() == [9]
+    assert cleaned.sector_times.target_lap.tolist() == [9]
+    assert cleaned.window_audit.technical_lap.sum() == cleaned.coverage.removed.sum() == 4
 
 
 def test_review_only_does_not_remove_laps(prepared, race):
@@ -63,9 +65,10 @@ def test_review_only_does_not_remove_laps(prepared, race):
     prepared.loc[mask, ["lap_duration", "duration_sector_1"]] += 6.0
     frame, _ = make_examples(prepared, race)
     coverage = pd.DataFrame([dict(year=2025, session_key=10, circuit="test", examples=len(frame))])
-    laps, _, audit, _, _ = clean_examples(*feature_tables(frame), coverage)
+    cleaned = clean_examples(*feature_tables(frame), coverage)
+    audit = cleaned.lap_audit
     assert audit.loc[audit.review_only, "lap_number"].tolist() == [5]
-    assert len(laps) == len(frame)
+    assert len(cleaned.lap_time) == len(frame)
 
 
 def messages(start, actions):
@@ -108,3 +111,18 @@ def test_vsc_track_clear_does_not_mark_restart(prepared):
     periods, restarts = control_periods(control, prepared)
     assert periods == [(control.date.iloc[0], control.date.iloc[-1], "VSC")]
     assert restarts == []
+
+
+def test_safety_car_boundary_precedes_the_next_message(prepared):
+    start = prepared.date_start.iloc[0]
+    control = messages(start, ["SAFETY CAR DEPLOYED", "SAFETY CAR IN THIS LAP", "RED FLAG"])
+    boundary = prepared.loc[prepared.lap_number.eq(3), "date_start"].iloc[0]
+    red_flag = boundary + pd.Timedelta(seconds=5)
+    control.loc[2, "date"] = red_flag
+
+    periods, restarts = control_periods(control, prepared)
+    assert periods == [
+        (start, boundary, "SC"),
+        (red_flag, prepared.date_end.max(), "RED"),
+    ]
+    assert restarts == [boundary]

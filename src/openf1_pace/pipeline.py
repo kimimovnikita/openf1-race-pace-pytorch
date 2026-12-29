@@ -32,7 +32,7 @@ from .config import (
 )
 from .context import add_features, feature_coverage
 from .data import RawData, collect_examples, feature_tables, load_bundle, raw_summary
-from .evaluation import driver_periods, evaluate, score_sectors
+from .evaluation import Baseline, driver_periods, evaluate, score_sectors
 from .experiments import Study, run_study
 from .features import Splits, split_data
 from .reporting import (
@@ -45,19 +45,9 @@ from .reporting import (
 from .teams import TeamReport, team_report
 from .telemetry import RaceTelemetry, load_teams, load_telemetry
 from .traffic import add_traffic, traffic_coverage
-from .training import TrainingResult, train_models
+from .training import train_models
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class Baseline:
-    parts: Splits
-    trained: TrainingResult
-    predictions: pd.DataFrame
-    metrics: pd.DataFrame
-    sectors: pd.DataFrame
-    driver: pd.DataFrame
 
 
 @dataclass
@@ -76,17 +66,17 @@ def prepare_data(
     overview = raw_summary(raw, calendar)
     examples, coverage, flags = collect_examples(raw, calendar)
     laps, sectors = feature_tables(examples)
-    clean_laps, clean_sectors, audit, decisions, counts = clean_examples(laps, sectors, coverage)
-    data = check_pair(clean_laps, clean_sectors)
+    cleaned = clean_examples(laps, sectors, coverage)
+    data = check_pair(cleaned.lap_time, cleaned.sector_times)
     tables = {
         "raw_coverage": overview,
         "coverage": coverage,
         "lap_flags": flags,
-        "lap_time_clean": clean_laps,
-        "sector_times_clean": clean_sectors,
-        "lap_audit": audit,
-        "window_audit": decisions,
-        "coverage_clean": counts,
+        "lap_time_clean": cleaned.lap_time,
+        "sector_times_clean": cleaned.sector_times,
+        "lap_audit": cleaned.lap_audit,
+        "window_audit": cleaned.window_audit,
+        "coverage_clean": cleaned.coverage,
     }
     return data, tables
 
@@ -95,12 +85,12 @@ def baseline_results(parts: Splits, calendar: pd.DataFrame) -> Baseline:
     trained = train_models(parts.train, parts.val, parts.dev)
     predictions, metrics = evaluate(parts.test, trained.models)
     return Baseline(
-        parts,
-        trained,
-        predictions,
-        metrics,
-        score_sectors(parts.test, predictions),
-        driver_periods(predictions, calendar),
+        parts=parts,
+        trained=trained,
+        predictions=predictions,
+        metrics=metrics,
+        sectors=score_sectors(parts.test, predictions),
+        driver=driver_periods(predictions, calendar),
     )
 
 
@@ -157,11 +147,8 @@ def run_experiments(
     features = split_data(extended, calendar)
     traffic_data = add_traffic(extended, raw, telemetry)
     traffic = split_data(traffic_data, calendar)
-    for original, with_peers, with_traffic in zip(
-        baseline.parts[:4], features[:4], traffic[:4], strict=True
-    ):
-        pd.testing.assert_frame_equal(original[KEY], with_peers[KEY])
-        pd.testing.assert_frame_equal(original[KEY], with_traffic[KEY])
+    baseline.parts.check_same_examples(features)
+    baseline.parts.check_same_examples(traffic)
 
     logger.info("Сравниваю скорости, темп соперников и стабильность пилота")
     feature_study, feature_reports = feature_results(features, calendar)
@@ -206,15 +193,7 @@ def run(
     logger.info("Обучаю прямую и секторную сети")
     baseline = baseline_results(parts, calendar)
     save_tables(output / "data", tables)
-    save_baseline(
-        output,
-        parts,
-        baseline.trained,
-        baseline.predictions,
-        baseline.metrics,
-        baseline.sectors,
-        baseline.driver,
-    )
+    save_baseline(output, baseline)
     logger.info(
         "Гонок: %d. Примеров: %d. Тестовых кругов: %d", len(calendar), len(data), len(parts.test)
     )

@@ -1,5 +1,7 @@
 """Тест моделей и расчёт ошибок на трёх отрезках сезона."""
 
+from dataclasses import dataclass
+
 import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
@@ -16,9 +18,20 @@ from .config import (
     SPLITS,
     STUDY,
 )
-from .features import encode
+from .features import Splits, encode
 from .model import predict
 from .storage import Models
+from .training import TrainingResult
+
+
+@dataclass
+class Baseline:
+    parts: Splits
+    trained: TrainingResult
+    predictions: pd.DataFrame
+    metrics: pd.DataFrame
+    sectors: pd.DataFrame
+    driver: pd.DataFrame
 
 
 def measures(y: ArrayLike, p: ArrayLike) -> dict[str, float]:

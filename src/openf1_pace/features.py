@@ -30,6 +30,16 @@ class Splits(NamedTuple):
     test: pd.DataFrame
     counts: pd.DataFrame
 
+    def check_same_examples(self, other: "Splits") -> None:
+        """После добавления признаков проверяю состав и порядок кругов в каждой выборке."""
+        for original, extended in (
+            (self.train, other.train),
+            (self.val, other.val),
+            (self.dev, other.dev),
+            (self.test, other.test),
+        ):
+            pd.testing.assert_frame_equal(original[KEY], extended[KEY])
+
 
 def split_data(data: pd.DataFrame, calendar: pd.DataFrame) -> Splits:
     """Отложенные гонки определяет календарь, даже если в таблице изменён порядок строк."""
@@ -112,7 +122,14 @@ def numeric_features(
 def fit_encoder(
     frame: pd.DataFrame, mode: Mode, variant: str = "base", *, features: list[str] | None = None
 ) -> Encoder:
-    """Медианы, масштабы и словари категорий считаются только по обучающим гонкам."""
+    """Считаю медианы, масштабы и категории только по обучающим гонкам.
+
+    В каждой строке frame нужны last_lap, tyre_age_at_finish, circuit_key и compound.
+    Для direct нужны lap_duration_prev1, lap_duration_prev2 и lap_duration_prev3.
+    Для sector нужны duration_sector_1, duration_sector_2 и duration_sector_3
+    с суффиксами _prev1, _prev2 и _prev3 для каждого сектора.
+    Дополнительные столбцы задаёт features. Если список не передан, беру его из variant.
+    """
     features = FEATURE_STUDY.features[variant] if features is None else features
     if set(features).intersection([LAP_TARGET, *SECTOR_TARGETS]):
         raise ValueError("Целевое время попало во входные признаки")
@@ -131,11 +148,19 @@ def fit_encoder(
 
 
 def encode(frame: pd.DataFrame, mode: Mode, encoder: Encoder) -> np.ndarray:
+    """Преобразую те же столбцы, что и при fit_encoder, в матрицу для сети.
+
+    Для direct беру время последнего круга, затем разницы prev1 − prev2 и prev2 − prev3.
+    Для sector в каждом из этих трёх блоков идут значения для секторов 1, 2 и 3.
+    Дальше идут номер круга, возраст шин и признаки из encoder["features"].
+    Пропуски в числовых признаках заполняю медианами, затем стандартизирую значения.
+    За числовыми признаками идут флаги пропусков, затем индикаторы трассы и состава шин.
+    """
     features = encoder["features"]
     numbers = numeric_features(frame, mode, features)
     filled = np.where(np.isnan(numbers), encoder["medians"], numbers)
     scaled = (filled - encoder["center"]) / encoder["scale"]
-    #по флагу сеть отличит пропуск от реального замера
+    #у интервалов уже есть свои флаги пропусков, поэтому второй раз их не добавляю
     missing = [f for f in features if f in SPEED or f in PEERS or f in DRS or f in PEDALS]
     flags = frame[missing].isna().to_numpy()
     circuits = frame.circuit_key.to_numpy()[:, None] == np.array(encoder["circuits"])

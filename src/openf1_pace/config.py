@@ -1,6 +1,7 @@
 """Настройки исходных данных, отбора кругов и экспериментов."""
 
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Literal
 
 
@@ -43,6 +44,14 @@ class TrainingConfig:
     cpu_threads: int = 1
 
 
+def seconds_key(seconds: float) -> str:
+    """Для совместимости с отчётами записываю 0,5 с как 05, а 0,25 с как 025."""
+    value = format(Decimal(str(seconds)), "f").removesuffix(".0")
+    if value.startswith("0."):
+        return value.replace(".", "")
+    return value.replace(".", "_")
+
+
 @dataclass(frozen=True)
 class StudyConfig:
     seeds: tuple[int, ...] = (67, 7, 19, 31, 53)
@@ -55,6 +64,14 @@ class StudyConfig:
     missing_speed_track: str = "Las Vegas"
     spread_quantiles: tuple[float, float] = (1 / 3, 2 / 3)
     history_tolerance_s: float = 1e-8
+
+    @property
+    def within_pct_column(self) -> str:
+        return f"within_{seconds_key(self.error_limit_s)}_pct"
+
+    @property
+    def within_column(self) -> str:
+        return f"within_{seconds_key(self.error_limit_s)}s"
 
 
 @dataclass(frozen=True)
@@ -70,6 +87,10 @@ class TeamConfig:
     large_error_s: float = 1.0
     roster_file: str = "openf1_rosters_2025.csv"
     roster_sha256: str = "ef40ac61f8f4e4b16723f23c7ea310e53c9bdd717fa90a9609212589cc77a0f1"
+
+    @property
+    def over_column(self) -> str:
+        return f"over_{seconds_key(self.large_error_s)}s"
 
 
 Mode = Literal["direct", "sector"]

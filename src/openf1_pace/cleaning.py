@@ -1,5 +1,7 @@
 """Проверка кругов и исключение всех окон, в которые попал плохой круг."""
 
+from typing import NamedTuple
+
 import numpy as np
 import pandas as pd
 
@@ -209,9 +211,17 @@ def audit_windows(windows: pd.DataFrame, laps_audit: pd.DataFrame) -> pd.DataFra
     return window_audit
 
 
+class CleanedExamples(NamedTuple):
+    lap_time: pd.DataFrame
+    sector_times: pd.DataFrame
+    lap_audit: pd.DataFrame
+    window_audit: pd.DataFrame
+    coverage: pd.DataFrame
+
+
 def clean_examples(
     lap_time: pd.DataFrame, sector_times: pd.DataFrame, coverage: pd.DataFrame
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+) -> CleanedExamples:
     windows = check_pair(lap_time, sector_times)
     laps_audit, technical = audit_laps(windows)
     laps_audit = check_pace(laps_audit, technical, coverage)
@@ -236,4 +246,10 @@ def clean_examples(
     )
     audit_coverage["kept"] = audit_coverage["kept"].fillna(0).astype(int)
     audit_coverage["removed"] = audit_coverage["examples"] - audit_coverage["kept"]
-    return lap_clean, sector_clean, laps_audit, window_audit, audit_coverage
+    return CleanedExamples(
+        lap_time=lap_clean,
+        sector_times=sector_clean,
+        lap_audit=laps_audit,
+        window_audit=window_audit,
+        coverage=audit_coverage,
+    )

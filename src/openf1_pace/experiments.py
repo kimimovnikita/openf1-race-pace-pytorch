@@ -21,7 +21,7 @@ def lap_metrics(truth: pd.Series, predicted: np.ndarray) -> dict[str, float]:
     return {
         "MAE_s": scores["MAE_s"],
         "RMSE_s": scores["RMSE_s"],
-        "within_05_pct": 100 * within.mean(),
+        STUDY.within_pct_column: 100 * within.mean(),
     }
 
 
@@ -110,7 +110,7 @@ def summarize_scores(scores: pd.DataFrame, val_mae: pd.DataFrame) -> pd.DataFram
         .agg(
             MAE_s=("MAE_s", "mean"),
             RMSE_s=("RMSE_s", "mean"),
-            within_05_pct=("within_05_pct", "mean"),
+            **{STUDY.within_pct_column: (STUDY.within_pct_column, "mean")},
             std_MAE_s=("MAE_s", "std"),
             gain_ms=("gain_ms", "mean"),
             gain_RMSE_ms=("gain_RMSE_ms", "mean"),

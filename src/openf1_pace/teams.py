@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from .analysis import mean_absolute_errors
-from .config import KEY, LAP_TARGET, LEADERS, OTHERS, STUDY, TEAM_KEY, TEAMS
+from .config import KEY, LAP_TARGET, LEADERS, OTHERS, STUDY, TEAM_KEY, TEAMS, TRAFFIC
 
 
 def errors_by_lap(predictions: pd.DataFrame, rosters: pd.DataFrame) -> pd.DataFrame:
@@ -26,8 +26,8 @@ def errors_by_lap(predictions: pd.DataFrame, rosters: pd.DataFrame) -> pd.DataFr
     #если сначала усреднить ошибки, часть промахов больше секунды потеряется
     columns = [f"sector_traffic_{seed}" for seed in STUDY.seeds]
     errors = predictions[columns].sub(predictions[LAP_TARGET], axis=0).abs()
-    frame["over_1s"] = errors.gt(TEAMS.large_error_s).mean(axis=1)
-    frame["within_05s"] = errors.le(STUDY.error_limit_s).mean(axis=1)
+    frame[TEAMS.over_column] = errors.gt(TEAMS.large_error_s).mean(axis=1)
+    frame[STUDY.within_column] = errors.le(STUDY.error_limit_s).mean(axis=1)
     frame["large_error"] = errors.where(errors.gt(TEAMS.large_error_s), 0).mean(axis=1)
     return frame
 
@@ -39,8 +39,10 @@ def group_report(frame: pd.DataFrame, key: str) -> pd.DataFrame:
         mae_s=("traffic", "mean"),
         base_s=("base", "mean"),
         error_s=("traffic", "sum"),
-        over_1s=("over_1s", "mean"),
-        within_05s=("within_05s", "mean"),
+        **{
+            TEAMS.over_column: (TEAMS.over_column, "mean"),
+            STUDY.within_column: (STUDY.within_column, "mean"),
+        },
         large_error_s=("large_error", "mean"),
     )
     result["laps_pct"] = 100 * result.laps / len(frame)
@@ -50,8 +52,8 @@ def group_report(frame: pd.DataFrame, key: str) -> pd.DataFrame:
     #при исключении команды меняется и сумма ошибок, и число кругов
     without = (frame.traffic.sum() - result.error_s) / (len(frame) - result.laps)
     result["without_ms"] = 1000 * (frame.traffic.mean() - without)
-    result["over_1s"] *= 100
-    result["within_05s"] *= 100
+    result[TEAMS.over_column] *= 100
+    result[STUDY.within_column] *= 100
     return result.sort_values("mae_s", ascending=False)
 
 
@@ -66,12 +68,13 @@ def add_team_context(
     np.testing.assert_allclose(frame[LAP_TARGET], reference[LAP_TARGET])
     result = frame.copy()
     result["last"] = (reference["last"] - reference[LAP_TARGET]).abs()
-    #если один интервал неизвестен, а второй до секунды, считаю, что рядом есть соперник
+    #если один интервал неизвестен, а второй в пределах порога, считаю, что рядом есть соперник
     close = features.front_close.eq(1) | features.rear_close.eq(1)
     known = features.front_gap.notna() & features.rear_gap.notna()
+    limit = str(TRAFFIC.close_s).removesuffix(".0").replace(".", ",")
     result["traffic_state"] = np.select(
         [close, known],
-        ["До 1 с хотя бы с одной стороны", "Оба интервала больше 1 с"],
+        [f"До {limit} с хотя бы с одной стороны", f"Оба интервала больше {limit} с"],
         default="Нет одного из интервалов",
     )
     return result
