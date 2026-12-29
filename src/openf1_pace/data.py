@@ -3,47 +3,61 @@
 import hashlib
 import io
 from pathlib import Path
+from typing import Protocol
 
 import pandas as pd
 
-from .config import CONTEXT, KEY, LAP_TARGET, LAPS, SEASONS, SECTOR_TARGETS, SECTORS, SPLITS, TIMES
-from .laps import mark_control, prepare_laps
+from .config import (
+    CONTEXT,
+    DATASET,
+    KEY,
+    LAGS,
+    LAP_TARGET,
+    LAPS,
+    SEASONS,
+    SECTOR_HISTORY,
+    SECTOR_TARGETS,
+    SECTORS,
+    TIMES,
+)
+from .laps import prepare_laps
+from .race_control import mark_control
 
-# SHA-256 исходного файла data/openf1_2023_2025.pkl
-SOURCE_SHA256 = "274759929599037459a2848b057070f573ac0812e550c0805cc2a25c615fc13d"
+RaceTables = dict[str, pd.DataFrame]
+RawData = dict[int, RaceTables]
 
 
-def load_bundle(source: Path):
-    """Проверка контрольной суммы и загрузка календаря и данных гонок."""
+class Race(Protocol):
+    year: int
+    session_key: int
+    circuit_key: int
+
+
+def load_bundle(source: Path) -> tuple[RawData, pd.DataFrame]:
+    """Проверяет снимок данных до чтения pickle и сортирует календарь."""
     content = source.read_bytes()
-    if hashlib.sha256(content).hexdigest() != SOURCE_SHA256:
-        raise ValueError(
-            "Файл отличается от исходной выгрузки. Проверьте data/openf1_2023_2025.pkl."
-        )
+    if hashlib.sha256(content).hexdigest() != DATASET.sha256:
+        raise ValueError(f"Файл отличается от исходной выгрузки. Проверьте {source}.")
     bundle = pd.read_pickle(io.BytesIO(content))
     raw = bundle["raw"]
     calendar = bundle["races"].copy()
 
-    # начало обработки данных
     calendar = calendar[calendar["year"].isin(SEASONS) & calendar["session_name"].eq("Race")]
     calendar = (
         calendar[~calendar["is_cancelled"].eq(True)]
         .sort_values("date_start")
         .reset_index(drop=True)
     )
-    if not calendar.session_key.is_unique or calendar.groupby("year").size().to_dict() != {
-        2023: 22,
-        2024: 24,
-        2025: 24,
-    }:
-        raise ValueError("В календаре должны быть 70 основных гонок")
+    if not calendar.session_key.is_unique or calendar.groupby("year").size().to_dict() != dict(
+        DATASET.race_counts
+    ):
+        raise ValueError("Календарь не совпадает с составом исходного датасета")
     if not set(calendar.session_key).issubset(raw):
         raise ValueError("Есть гонки без исходных данных")
     return raw, calendar
 
 
-def raw_summary(raw, calendar):
-    # собираю сырую сборную солянку с общим обзором данных
+def raw_summary(raw: RawData, calendar: pd.DataFrame) -> pd.DataFrame:
     raw_cover = []
     for r in calendar.itertuples(index=False):
         tables = raw[r.session_key]
@@ -75,18 +89,15 @@ def raw_summary(raw, calendar):
     return pd.DataFrame(raw_cover)
 
 
-# добавляет к каждому данные предыдущих кругов и собирает таблицу
-def make_examples(data, race):
-    data = data.sort_values(["driver_number", "lap_number"]).copy()
-    # проверка времени
+def normal_laps(data: pd.DataFrame) -> pd.Series:
     times_ok = data[TIMES].gt(0).all(axis=1) & data[TIMES].lt(float("inf")).all(axis=1)
     tyre_ok = (
         data["stint_number"].notna()
-        & data["compound"].notna()  # проверка шин
+        & data["compound"].notna()
         & ~data["compound"].isin(["UNKNOWN", "TEST_UNKNOWN", ""])
         & data["tyre_age_at_finish"].ge(1)
     )
-    data["normal"] = (  # создает столбец normal который помечает круг как годный
+    return (
         data["lap_number"].gt(1)
         & data["date_start"].notna()
         & data["date_end"].notna()
@@ -95,8 +106,14 @@ def make_examples(data, race):
         & times_ok
         & tyre_ok
     )
+
+
+def make_examples(data: pd.DataFrame, race: Race) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """В одном окне все круги принадлежат одному отрезку одного пилота."""
+    data = data.sort_values(["driver_number", "lap_number"]).copy()
+    data["normal"] = normal_laps(data)
     g = data.groupby("driver_number", sort=False)
-    # создает rows - приближенный черновик под обучение
+
     rows = data[["driver_number", "lap_number"]].rename(columns={"lap_number": "target_lap"}).copy()
     rows["year"] = race.year
     rows["session_key"] = race.session_key
@@ -105,36 +122,28 @@ def make_examples(data, race):
     rows["compound"] = g["compound"].shift()
     rows["tyre_age_at_finish"] = g["tyre_age_at_finish"].shift()
     keep = data["normal"].copy()
-    for lag in (1, 2, 3):
-        # проверка на нормальность с учетом предыдущих 3 кругов
+    for lag in LAGS:
         keep &= g["normal"].shift(lag).eq(True)
-        # проверка что круги подряд
         keep &= g["lap_number"].shift(lag).eq(data["lap_number"] - lag)
-        # проверка что 1 и тот же комплект шин, можно и без нее но пусть будет
         keep &= g["stint_number"].shift(lag).eq(data["stint_number"])
         for col in TIMES:
-            # времена круга и секторов предыдущих кругов
             rows[f"{col}_prev{lag}"] = g[col].shift(lag)
     for col in TIMES:
-        # целевые времена круга и секторов для текущего круга
         rows[f"target_{col}"] = data[col]
-    rows = rows.loc[keep].reset_index(drop=True)  # удаление неподходящих кругов
+    rows = rows.loc[keep].reset_index(drop=True)
     return rows, data
 
 
-def collect_examples(raw, calendar):
+def collect_examples(
+    raw: RawData, calendar: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Собираю примеры для всех пилотов. Отдельно оставляю статистику и флаги кругов."""
     all_rows, race_log, lap_flags = [], [], []
-    # all_rows - обучающие примеры со всех гонок
-    # race_log - статистика обработки каждой гонки
-    # lap_flags - инф о пригодности каждого круга
+
     for race in calendar.itertuples(index=False):
         tables = raw[race.session_key]
-        # инфа о кругах, был ли круг заезда/выезда и тп
         joined = prepare_laps(tables["laps"], tables["pit"], tables["stints"])
-        # добавляются столбцы neutralised и restart
         marked = mark_control(joined, tables["race_control"])
-        # rows - собранные очищенные круги, labelled - просто с доп столбцами
         rows, labelled = make_examples(marked, race)
         all_rows.append(rows)
         flags = labelled[
@@ -143,7 +152,7 @@ def collect_examples(raw, calendar):
                 "lap_number",
                 "pit_in",
                 "pit_out",
-                "neutralised",  # создание отдельной таблицы для анализа разметки кругов
+                "neutralised",
                 "restart",
                 "normal",
                 "stint_number",
@@ -171,8 +180,8 @@ def collect_examples(raw, calendar):
     return examples, coverage, pd.concat(lap_flags, ignore_index=True)
 
 
-def feature_tables(examples):
+def feature_tables(examples: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Два набора признаков для одних и тех же целевых кругов."""
     laps = examples[KEY + CONTEXT + LAPS + [LAP_TARGET]].copy()
-    sectors = examples[KEY + CONTEXT + sum(SPLITS, []) + SECTOR_TARGETS].copy()
+    sectors = examples[KEY + CONTEXT + SECTOR_HISTORY + SECTOR_TARGETS].copy()
     return laps, sectors

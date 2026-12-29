@@ -2,14 +2,26 @@
 
 import numpy as np
 import pandas as pd
+from numpy.typing import ArrayLike
 
-from .config import CONTEXT, INPUTS, KEY, LAP_TARGET, LAPS, METHODS, SECTOR_TARGETS, SPLITS
+from .config import (
+    CONTEXT,
+    DATASET,
+    INPUTS,
+    KEY,
+    LAP_TARGET,
+    LAPS,
+    METHODS,
+    SECTOR_TARGETS,
+    SPLITS,
+    STUDY,
+)
 from .features import encode
 from .model import predict
-from .training import Models
+from .storage import Models
 
 
-def measures(y, p):  # вычисление показателей качества прогнозирования
+def measures(y: ArrayLike, p: ArrayLike) -> dict[str, float]:
     y = np.asarray(y, dtype=float)
     p = np.asarray(p, dtype=float)
     if y.ndim != 1 or not y.size or y.shape != p.shape:
@@ -25,14 +37,14 @@ def measures(y, p):  # вычисление показателей качест�
     }
 
 
-def forecast(inputs, fitted: Models):  # собирает прогнозы всех 5 способов в 1 таблицу
+def forecast(inputs: pd.DataFrame, fitted: Models) -> pd.DataFrame:
     models, encoders, beta = fitted.networks, fitted.encoders, fitted.linear
-    # прямая модель MLP
+
     direct = predict(models["direct"], inputs, "direct", encoders["direct"]).ravel()
-    # модель MLP по секторам
+
     sector = predict(models["sector"], inputs, "sector", encoders["sector"])
-    last = inputs[LAPS[0]].to_numpy()  # повтор последнего круга
-    # линейная регрессия
+    last = inputs[LAPS[0]].to_numpy()
+
     linear = last + beta[0] + encode(inputs, "direct", encoders["direct"]) @ beta[1:]
     return pd.DataFrame(
         {
@@ -49,11 +61,11 @@ def forecast(inputs, fitted: Models):  # собирает прогнозы вс�
     )
 
 
-def evaluate(frame, fitted: Models):  # объединяет все
+def evaluate(frame: pd.DataFrame, fitted: Models) -> tuple[pd.DataFrame, pd.DataFrame]:
     preds = forecast(frame[INPUTS], fitted)
     if not preds.index.equals(frame.index):
         raise ValueError("Порядок прогнозов отличается от порядка примеров")
-    # итоговая таблица с результатами
+
     results = frame[KEY + CONTEXT + [LAP_TARGET] + SECTOR_TARGETS].join(preds)
     scores = pd.DataFrame({name: measures(frame[LAP_TARGET], preds[name]) for name in METHODS}).T
     scores["gain_vs_last_pct"] = 100 * (1 - scores.MAE_s / scores.loc["last", "MAE_s"])
@@ -62,7 +74,7 @@ def evaluate(frame, fitted: Models):  # объединяет все
     return results, scores.sort_values("MAE_s")
 
 
-def score_sectors(test, results):
+def score_sectors(test: pd.DataFrame, results: pd.DataFrame) -> pd.DataFrame:
     sector_scores = []
     for i, col in enumerate(SECTOR_TARGETS, 1):
         for method, estimate in [
@@ -77,18 +89,22 @@ def score_sectors(test, results):
     return sector_metrics
 
 
-def driver_periods(results, calendar, driver_number=1):
-    """MAE Макса Ферстаппена по трём частям 2025 года. Все подходящие круги равноправны."""
-    season = calendar.loc[calendar.year.eq(2025)].sort_values("date_start").reset_index(drop=True)
-    # порядок этапов беру из календаря, т.к. session_key не идет по порядку
-    season["round_no"] = season.index + 1
-    season["period"] = pd.cut(
-        season["round_no"],
-        bins=[0, 8, 16, 24],
-        labels=["Начало (1–8)", "Середина (9–16)", "Конец (17–24)"],
+def driver_periods(
+    results: pd.DataFrame, calendar: pd.DataFrame, driver_number: int = STUDY.driver_number
+) -> pd.DataFrame:
+    """Границы периодов зависят от календаря, а не от участия пилота."""
+    season = (
+        calendar.loc[calendar.year.eq(DATASET.test_year)]
+        .sort_values("date_start")
+        .reset_index(drop=True)
     )
-
-    # сначала разделил сезон, потом отобрал круги пилота, чтобы пропущенные гонки не сдвинули границы
+    parts = np.array_split(np.arange(len(season)), len(STUDY.periods))
+    labels = [
+        f"{label} ({part[0] + 1}–{part[-1] + 1})" for label, part in zip(STUDY.periods, parts)
+    ]
+    season["period"] = pd.Categorical(
+        np.repeat(labels, [len(part) for part in parts]), categories=labels, ordered=True
+    )
     driver_laps = results.loc[results["driver_number"].eq(driver_number)].copy()
     driver_laps = driver_laps.merge(
         season[["session_key", "period"]], on="session_key", how="left", validate="many_to_one"
@@ -96,8 +112,6 @@ def driver_periods(results, calendar, driver_number=1):
     if driver_laps.empty or driver_laps["period"].isna().any():
         raise ValueError("Нет кругов пилота или они отсутствуют в календаре 2025 года")
 
-    # по обеим сетям абсолютные ошибки уже есть в results
-    # для прогноза по последнему кругу ошибка равна разнице между соседними кругами по модулю
     driver_laps["abs_error_last"] = (driver_laps["last"] - driver_laps[LAP_TARGET]).abs()
     driver_mae = driver_laps.groupby("period", observed=False).agg(
         races=("session_key", "nunique"),

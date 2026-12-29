@@ -21,11 +21,15 @@ test = ["pytest>=8,<10"]
 [project.scripts]
 openf1-pace = "openf1_pace.cli:main"
 
-[tool.setuptools]
-packages = ["openf1_pace"]
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.data-files]
+"share/openf1-pace" = ["data/openf1_2023_2025.pkl"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 markers = ["integration: полный прогон на данных из репозитория"]
 
 [tool.ruff]
