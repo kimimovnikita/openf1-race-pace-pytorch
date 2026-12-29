@@ -5,17 +5,18 @@ from pathlib import Path
 import pandas as pd
 from matplotlib.figure import Figure
 
-from .analysis import scores_by_race, speed_by_track, speed_sensitivity, stability_groups
-from .context import feature_coverage
 from .experiments import Study
 from .features import Splits
 from .plots import (
     plot_comparison,
     plot_feature_gains,
     plot_learning,
+    plot_teams,
+    plot_traffic_gains,
     plot_training_data,
     plot_verstappen,
 )
+from .teams import TeamReport
 from .training import TrainingResult
 
 
@@ -61,20 +62,45 @@ def save_baseline(
     save_figure(plot_verstappen(driver), figures / "04_verstappen_2025.png")
 
 
-def save_study(directory: Path, parts: Splits, calendar: pd.DataFrame, study: Study) -> None:
-    races = scores_by_race(study.predictions, calendar)
+def save_study(directory: Path, study: Study, tables: dict[str, pd.DataFrame]) -> None:
     save_tables(
         directory,
         {
             "validation_by_seed": study.validation,
             "test_by_seed": study.scores,
             "summary": study.summary,
-            "by_race": races,
-            "coverage_features": feature_coverage(parts).rename_axis("feature").reset_index(),
-            "stability_groups": stability_groups(parts, study.predictions).reset_index(),
-            "speed_by_track": speed_by_track(parts.test, races).reset_index(),
-            "speed_sensitivity": speed_sensitivity(study.predictions, calendar).reset_index(),
+            **tables,
         },
     )
     study.predictions.to_csv(directory / "predictions_2025.csv.gz", index=False, compression="gzip")
+
+
+def save_feature_study(directory: Path, study: Study, tables: dict[str, pd.DataFrame]) -> None:
+    save_study(directory, study, tables)
     save_figure(plot_feature_gains(study.scores), directory / "gain_by_feature.png")
+
+
+def save_traffic_study(
+    directory: Path, study: Study, tables: dict[str, pd.DataFrame], features: pd.DataFrame
+) -> None:
+    save_study(directory, study, tables)
+    features.to_csv(directory / "features.csv.gz", compression="gzip", index=False)
+    save_figure(plot_traffic_gains(study.scores), directory / "traffic_gains.png")
+
+
+def save_teams(directory: Path, report: TeamReport) -> None:
+    save_tables(
+        directory,
+        {
+            "groups": report.groups.reset_index(),
+            "teams": report.teams.reset_index(),
+            "drivers": report.drivers.reset_index(),
+            "races": report.races.reset_index(),
+            "traffic": report.traffic.reset_index(),
+            "seeds": report.seeds.reset_index(),
+            "comparison": report.comparison.reset_index(),
+            "adjusted_gap": pd.DataFrame({"gap_ms": [report.adjusted_gap_ms]}),
+        },
+    )
+    total = report.teams.contribution_ms.sum() / 1000
+    save_figure(plot_teams(report.teams, report.team_groups, total), directory / "mae_by_team.png")

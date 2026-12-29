@@ -32,12 +32,13 @@ def stability_features(frame: pd.DataFrame) -> pd.DataFrame:
 def field_pace(
     events: pd.DataFrame, drivers: np.ndarray, cutoff: np.ndarray, lap_time: np.ndarray
 ) -> pd.DataFrame:
-    # Поиск идёт по времени финиша, а не по общему номеру круга.
+    #у лидера уже может быть время 11-го круга, у остальных ещё нет
     values, ages = {}, {}
     for driver, group in events.groupby("driver_number"):
         group = group.sort_values("finish")
         finish = group["finish"].to_numpy()
         index = np.searchsorted(finish, cutoff - STUDY.margin_s, side="right") - 1
+        #если пилот ещё не закончил круг, индекс равен -1, такой замер отсекаю
         pos = np.maximum(index, 0)
         age = cutoff - finish[pos]
         keep = (
@@ -102,11 +103,12 @@ def race_features(frame: pd.DataFrame, tables: RaceTables) -> pd.DataFrame:
     history = [at(lag) for lag in LAGS]
     latest, previous, _ = history
     for block, name in zip(history, LAPS):
-        if not np.allclose(block["lap_duration"], frame[name], rtol=0, atol=1e-8):
+        if not np.allclose(
+            block["lap_duration"], frame[name], rtol=0, atol=STUDY.history_tolerance_s
+        ):
             raise ValueError("Круг не соответствует истории пилота")
 
-    # В целевом круге нужна только известная в момент прогноза отметка старта.
-    # При расхождении отметок ограничиваю поиск более ранней из двух.
+    #начало 12-го круга и конец 11-го могут расходиться, беру более раннее время
     now = np.minimum(at(0)["start"].to_numpy(), latest["finish"].to_numpy())
     before = np.minimum(latest["start"].to_numpy(), previous["finish"].to_numpy())
     if not (np.isfinite(now).all() and (now > before).all()):

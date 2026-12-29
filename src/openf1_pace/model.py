@@ -10,7 +10,7 @@ from .features import Encoder, encode, history_matrices
 
 
 class PaceMLP(nn.Module):
-    def __init__(self, n_inputs: int, n_outputs: int, hidden: int = TRAINING.hidden):
+    def __init__(self, n_inputs: int, n_outputs: int, hidden: int = TRAINING.hidden) -> None:
         super().__init__()
         self.hidden = nn.Linear(n_inputs, hidden).double()
         self.output = nn.Linear(hidden, n_outputs).double()
@@ -25,7 +25,7 @@ class PaceMLP(nn.Module):
         with torch.no_grad():
             self.hidden.weight.copy_(torch.from_numpy(weights.T))
             self.hidden.bias.copy_(torch.from_numpy(bias))
-            # До первого обновления прогноз совпадает с последним временем.
+            #с нулевой поправкой сеть в начале обучения просто повторяет последнее время
             nn.init.zeros_(self.output.weight)
             nn.init.zeros_(self.output.bias)
 

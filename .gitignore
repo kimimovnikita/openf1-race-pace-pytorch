@@ -4,6 +4,8 @@
 /openf1_project/
 *.pkl
 !/data/openf1_2023_2025.pkl
+!/data/traffic_2023_2025.zip
+!/data/openf1_rosters_2025.csv
 *.pt
 *.pth
 *.npy

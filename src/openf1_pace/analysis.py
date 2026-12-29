@@ -3,7 +3,18 @@
 import numpy as np
 import pandas as pd
 
-from .config import LAP_TARGET, MODELS, MODES, NAMES, SPEED_POINTS, STUDY, VARIANTS, Mode
+from .config import (
+    FEATURE_STUDY,
+    KEY,
+    LAP_TARGET,
+    MODELS,
+    MODES,
+    SPEED_POINTS,
+    STUDY,
+    TRAFFIC_STUDY,
+    Mode,
+)
+from .experiments import Study, lap_metrics
 from .features import Splits
 
 
@@ -14,7 +25,7 @@ def mean_absolute_errors(predictions: pd.DataFrame, mode: Mode, variant: str) ->
 
 
 def stability_groups(parts: Splits, predictions: pd.DataFrame) -> pd.DataFrame:
-    low, high = parts.dev["lap_std"].quantile([1 / 3, 2 / 3])
+    low, high = parts.dev["lap_std"].quantile(STUDY.spread_quantiles)
     groups = pd.cut(
         predictions["lap_std"],
         [-np.inf, low, high, np.inf],
@@ -33,7 +44,7 @@ def scores_by_race(predictions: pd.DataFrame, calendar: pd.DataFrame) -> pd.Data
     races = []
     for mode in MODES:
         baseline = mean_absolute_errors(predictions, mode, "base")
-        for variant in VARIANTS:
+        for variant in FEATURE_STUDY.features:
             error = mean_absolute_errors(predictions, mode, variant)
             group = pd.DataFrame(
                 {"base_s": baseline, "variant_s": error, "gain_ms": 1000 * (baseline - error)}
@@ -69,10 +80,29 @@ def speed_sensitivity(predictions: pd.DataFrame, calendar: pd.DataFrame) -> pd.D
             rows.append(
                 {
                     "Сеть": MODELS[mode],
-                    "Признаки": NAMES[variant],
+                    "Признаки": FEATURE_STUDY.labels[variant],
                     f"Все {n} этапа": gain.mean(),
                     "Лас-Вегас": gain[special].mean(),
                     f"Остальные {n - 1}": gain[~special].mean(),
                 }
             )
     return pd.DataFrame(rows).set_index(["Сеть", "Признаки"])
+
+
+def traffic_by_race(predictions: pd.DataFrame, calendar: pd.DataFrame) -> pd.DataFrame:
+    errors = pd.DataFrame(index=predictions.index)
+    for variant in TRAFFIC_STUDY.features:
+        errors[variant] = mean_absolute_errors(predictions, "sector", variant)
+    per_round = errors.groupby(predictions.session_key).mean()
+    return per_round.join(calendar.set_index("session_key")[["circuit_short_name"]])
+
+
+def compare_with_last(study: Study, results: pd.DataFrame) -> pd.DataFrame:
+    """Сравнение с повтором последнего круга на одной выборке."""
+    pd.testing.assert_frame_equal(study.predictions[KEY], results[KEY])
+    reference = lap_metrics(results[LAP_TARGET], results["last"].to_numpy())
+    rows = [{"variant": "last", **reference}]
+    rows.extend(study.summary[["variant", *reference]].to_dict("records"))
+    table = pd.DataFrame(rows).set_index("variant")
+    table["gain_vs_last_pct"] = 100 * (1 - table.MAE_s / reference["MAE_s"])
+    return table

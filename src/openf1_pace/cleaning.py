@@ -20,21 +20,21 @@ from .config import (
 def check_pair(left: pd.DataFrame, right: pd.DataFrame) -> pd.DataFrame:
     """Проверяет совпадение ключей и контекста у обеих моделей."""
     if left[KEY].isna().any().any() or right[KEY].isna().any().any():
-        raise ValueError("Missing example key in input tables")
+        raise ValueError("В исходных таблицах есть пропуски в ключах примеров")
 
     paired = left.merge(
         right, on=KEY, how="outer", indicator=True, validate="one_to_one", suffixes=("", "_sector")
     )
 
     if not paired["_merge"].eq("both").all():
-        raise ValueError("Example keys differ between input tables")
+        raise ValueError("Ключи примеров в исходных таблицах отличаются")
 
     paired = paired.set_index(KEY).reindex(pd.MultiIndex.from_frame(left[KEY])).reset_index()
 
     for col in CONTEXT:
         a, b = paired[col], paired[col + "_sector"]
         if not (a.eq(b) | (a.isna() & b.isna())).fillna(False).all():
-            raise ValueError(f"Inconsistent context between input files: {col}")
+            raise ValueError(f"Значения столбца {col} в двух таблицах отличаются")
 
     return paired.drop(columns=["_merge"] + [c + "_sector" for c in CONTEXT])
 
@@ -47,6 +47,7 @@ def audit_laps(
     for lag in (0, *LAGS):
         block = windows[KEY + ["compound", "tyre_age_at_finish", "circuit_key"]].copy()
         block["lap_number"] = block["target_lap"] - lag
+        #для цели прибавляю 1 круг к возрасту шин на prev1, для prev2 вычитаю 1
         block["tyre_age"] = block["tyre_age_at_finish"] + 1 - lag
         for name in TIMES:
             field = f"target_{name}" if lag == 0 else f"{name}_prev{lag}"
@@ -68,7 +69,9 @@ def audit_laps(
         TIMES
     ].le(0).any(axis=1)
 
-    laps_audit["sector_mismatch"] = laps_audit["sector_diff"].gt(config.sector_tolerance_s + 1e-9)
+    laps_audit["sector_mismatch"] = laps_audit["sector_diff"].gt(
+        config.sector_tolerance_s + config.rounding_margin_s
+    )
 
     laps_audit["invalid_context"] = (
         laps_audit[["circuit_key", "compound", "tyre_age"]].isna().any(axis=1)
@@ -99,6 +102,7 @@ def driver_median(laps: pd.DataFrame, valid_time: pd.Series) -> pd.Series:
 def audit_peers(laps: pd.DataFrame) -> pd.DataFrame:
     """Ориентир только для проверки аномалий. Пилоты могли финишировать позже."""
     peers = laps.loc[~laps["technical_issue"], LAP + ["lap_duration", "compound"]].copy()
+    #сухие составы объединяю, дождевые оставляю отдельно
     peers["tyre_group"] = peers["compound"].replace(
         dict.fromkeys(["SOFT", "MEDIUM", "HARD"], "DRY")
     )
@@ -112,7 +116,7 @@ def audit_peers(laps: pd.DataFrame) -> pd.DataFrame:
 
 def flag_delays(laps: pd.DataFrame, config: CleaningConfig) -> pd.DataFrame:
     result = laps.copy()
-    # Оба ориентира должны быть доступны. Сравнение идёт с более медленным из них.
+    #сравниваю с большей из двух медиан, чтобы круг был медленнее обеих
     reference = result[["own_median", "peer_median"]].max(axis=1, skipna=False)
     valid = ~result["technical_issue"] & result["peer_count"].ge(config.min_peers)
     result["excess_s"] = (result["lap_duration"] - reference).where(valid)
@@ -176,13 +180,14 @@ def audit_windows(windows: pd.DataFrame, laps_audit: pd.DataFrame) -> pd.DataFra
 
     window_audit["details"] = np.where(bad_layout, "invalid_window|", "")
     lap_map = laps_audit.set_index(LAP)
+    #один круг может попасть в 4 примера, поэтому проверяю все 4 позиции
     for lag in (0, *LAGS):
         role = "target" if lag == 0 else f"prev{lag}"
 
         keys = windows[DRIVER].assign(lap_number=windows["target_lap"] - lag)
         mapped = lap_map.reindex(pd.MultiIndex.from_frame(keys))
         if mapped["excluded"].isna().any():
-            raise ValueError("Missing lap in audit")
+            raise ValueError("Круг отсутствует в таблице проверки")
         problem = mapped["excluded"].to_numpy(dtype=bool)
         window_audit["technical_lap"] |= mapped["technical_issue"].to_numpy(dtype=bool)
         window_audit["atypical_lap"] |= mapped["exceptional_delay"].to_numpy(dtype=bool)

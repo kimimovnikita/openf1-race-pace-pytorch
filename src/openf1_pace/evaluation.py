@@ -38,14 +38,16 @@ def measures(y: ArrayLike, p: ArrayLike) -> dict[str, float]:
 
 
 def forecast(inputs: pd.DataFrame, fitted: Models) -> pd.DataFrame:
-    models, encoders, beta = fitted.networks, fitted.encoders, fitted.linear
+    models, encoders, coefficients = fitted.networks, fitted.encoders, fitted.linear
 
     direct = predict(models["direct"], inputs, "direct", encoders["direct"]).ravel()
 
     sector = predict(models["sector"], inputs, "sector", encoders["sector"])
     last = inputs[LAPS[0]].to_numpy()
 
-    linear = last + beta[0] + encode(inputs, "direct", encoders["direct"]) @ beta[1:]
+    linear = (
+        last + coefficients[0] + encode(inputs, "direct", encoders["direct"]) @ coefficients[1:]
+    )
     return pd.DataFrame(
         {
             "last": last,

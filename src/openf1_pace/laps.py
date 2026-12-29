@@ -21,6 +21,7 @@ def lap_times(laps: pd.DataFrame) -> pd.DataFrame:
     duration = pd.to_timedelta(valid_times, unit="s").reindex(data.index)
     data["date_end"] = data["date_start"] + duration
 
+    #если время пропущено, для разметки беру начало следующего круга, если он идёт подряд
     by_driver = data.groupby("driver_number")
     next_start = by_driver["date_start"].shift(-1)
     adjacent = by_driver["lap_number"].shift(-1).eq(data["lap_number"] + 1)
@@ -53,16 +54,17 @@ def tyre_history(stints: pd.DataFrame) -> pd.DataFrame:
     """Выгрузка даёт возраст на старте отрезка, для прогноза нужен возраст на финише."""
     keys = ["driver_number", "lap_number"]
     tyre_rows = []
-    for s in stints.drop_duplicates().itertuples(index=False):
-        if pd.isna(s.lap_start) or pd.isna(s.lap_end):
+    for stint in stints.drop_duplicates().itertuples(index=False):
+        if pd.isna(stint.lap_start) or pd.isna(stint.lap_end):
             continue
-        for lap in range(int(s.lap_start), int(s.lap_end) + 1):
+        for lap in range(int(stint.lap_start), int(stint.lap_end) + 1):
+            #на старте отрезка возраст шин ещё не учитывает первый круг, поэтому прибавляю 1
             age = (
-                s.tyre_age_at_start + lap - s.lap_start + 1
-                if pd.notna(s.tyre_age_at_start)
+                stint.tyre_age_at_start + lap - stint.lap_start + 1
+                if pd.notna(stint.tyre_age_at_start)
                 else None
             )
-            tyre_rows.append((s.driver_number, lap, s.stint_number, s.compound, age))
+            tyre_rows.append((stint.driver_number, lap, stint.stint_number, stint.compound, age))
     tyres = pd.DataFrame(
         tyre_rows, columns=[*keys, "stint_number", "compound", "tyre_age_at_finish"]
     )

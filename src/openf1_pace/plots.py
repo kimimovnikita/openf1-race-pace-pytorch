@@ -4,7 +4,15 @@ import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 
-from .config import LAP_TARGET, MODELS, NAMES, SELECTION_METRIC, VARIANTS, Mode
+from .config import (
+    FEATURE_STUDY,
+    LAP_TARGET,
+    LEADERS,
+    MODELS,
+    SELECTION_METRIC,
+    TRAFFIC_STUDY,
+    Mode,
+)
 
 LABELS = {
     "direct": "Прямая сеть",
@@ -22,6 +30,7 @@ COLORS = {
 
 def plot_training_data(train: pd.DataFrame) -> Figure:
     diff_train = train[LAP_TARGET] - train["lap_duration_prev1"]
+    #крайние значения убираю только с гистограммы, чтобы было видно основную часть распределения
     bounds = diff_train.quantile([0.01, 0.99])
     fig = Figure(figsize=(12, 3.8))
     axes = fig.subplots(1, 2)
@@ -49,10 +58,10 @@ def plot_learning(histories: dict[Mode, pd.DataFrame], chosen_epochs: dict[Mode,
             curve[SELECTION_METRIC].min(),
             color=COLORS[mode],
             zorder=3,
-            label=f"Выбрана эпоха {epoch}",
+            label=f"Эпоха {epoch}",
         )
-        title = "Прямая сеть · время круга" if mode == "direct" else "Секторная сеть · S1, S2 и S3"
-        ax.set(title=title, ylabel="Средний штраф Smooth L1", xlabel="Эпоха")
+        title = MODELS[mode]
+        ax.set(title=title, ylabel="Smooth L1", xlabel="Эпоха")
         ax.legend()
     fig.tight_layout()
     return fig
@@ -104,7 +113,7 @@ def plot_verstappen(driver_mae: pd.DataFrame) -> Figure:
     )
     for bars in ax.containers:
         ax.bar_label(bars, fmt="%.4f", padding=4)
-    ax.set(title="Макс Ферстаппен · MAE полного круга в сезоне 2025", xlabel="", ylabel="MAE, с")
+    ax.set(title="MAE Ферстаппена в 2025 году", xlabel="", ylabel="MAE, с")
     ax.set_ylim(0, driver_mae[methods].max().max() * 1.32)
     ax.legend(ncol=3, loc="upper center", frameon=False)
     fig.tight_layout()
@@ -115,7 +124,7 @@ def plot_feature_gains(scores: pd.DataFrame) -> Figure:
     colors = {"direct": "#096979", "sector": "#bd452f"}
     fig = Figure(figsize=(12.8, 4.3))
     axes = fig.subplots(1, 2, sharex=True, sharey=True)
-    variants = [v for v in VARIANTS if v != "base"]
+    variants = [v for v in FEATURE_STUDY.features if v != "base"]
     limit = max(1.0, scores["gain_ms"].abs().max() * 1.27)
     for ax, (mode, title) in zip(axes, MODELS.items()):
         sample = scores.loc[scores["mode"].eq(mode)]
@@ -148,7 +157,7 @@ def plot_feature_gains(scores: pd.DataFrame) -> Figure:
             )
         ax.set(
             yticks=range(len(variants)),
-            yticklabels=[NAMES[v] for v in variants],
+            yticklabels=[FEATURE_STUDY.labels[v] for v in variants],
             xlim=(-limit, limit),
             ylim=(len(variants) - 0.5, -0.5),
             xlabel="Выигрыш по MAE, мс",
@@ -156,15 +165,81 @@ def plot_feature_gains(scores: pd.DataFrame) -> Figure:
         )
         ax.spines[["top", "left", "right"]].set_visible(False)
         ax.tick_params(axis="both", length=0, pad=6)
-    fig.suptitle("Влияние признаков на ошибку прогноза круга · 2025", fontsize=15, weight="bold")
+    fig.suptitle("Снижение MAE за 2025 год", fontsize=15, weight="bold")
     fig.text(
         0.52,
         0.02,
-        "Слева от нуля ошибка выросла, справа — снизилась. Каждая точка соответствует одному seed.",
+        "Точки — отдельные запуски. Столбцы — среднее по пяти запускам.",
         ha="center",
         color="#445667",
         fontsize=10,
     )
     fig.tight_layout(rect=(0, 0.07, 1, 0.95))
 
+    return fig
+
+
+def plot_traffic_gains(scores: pd.DataFrame) -> Figure:
+    names = [name for name in TRAFFIC_STUDY.features if name != "base"]
+    fig = Figure(figsize=(10.5, 4.7))
+    ax = fig.subplots()
+    limit = max(1, scores.gain_ms.abs().max()) * 1.25
+    ax.set_axisbelow(True)
+    ax.grid(axis="x", color="#e1e7eb")
+    ax.axvline(0, color="#263a4d", linewidth=1)
+    for index, variant in enumerate(names):
+        gains = scores.loc[scores.variant.eq(variant), "gain_ms"].to_numpy()
+        color = "#096979" if gains.mean() > 0 else "#bd452f"
+        ax.barh(index, gains.mean(), height=0.55, alpha=0.7, color=color)
+        ax.scatter(
+            gains,
+            index + np.linspace(-0.15, 0.15, len(gains)),
+            s=36,
+            color=color,
+            edgecolor="white",
+            linewidth=0.8,
+            zorder=3,
+        )
+    ax.set(
+        yticks=range(len(names)),
+        yticklabels=[TRAFFIC_STUDY.labels[v] for v in names],
+        xlim=(-limit, limit),
+        xlabel="Снижение MAE, мс",
+        title="Секторная сеть за 2025 год",
+    )
+    ax.invert_yaxis()
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    fig.tight_layout()
+    return fig
+
+
+def plot_teams(teams: pd.DataFrame, group: pd.Series, total: float) -> Figure:
+    fig = Figure(figsize=(11, 5.3))
+    axes = fig.subplots(1, 2, sharey=True, gridspec_kw={"width_ratios": [1.35, 1]})
+    colors = [("#087d88" if group[team] == LEADERS else "#bf5633") for team in teams.index]
+    titles = ["MAE команды, с", "Изменение общей MAE без команды, мс"]
+    for ax, metric, title in zip(axes, ["mae_s", "without_ms"], titles):
+        values = teams[metric] if metric == "mae_s" else -teams[metric]
+        bars = ax.barh(teams.index, values, height=0.68, color=colors)
+        ax.bar_label(bars, fmt="%.3f" if metric == "mae_s" else "%+.2f", padding=4)
+        ax.set_title(title, fontsize=11)
+        ax.set_axisbelow(True)
+        ax.grid(axis="x", alpha=0.2)
+        ax.spines[["top", "right", "left"]].set_visible(False)
+        ax.tick_params(axis="both", length=0)
+    axes[0].invert_yaxis()
+    axes[0].set_xlim(0, teams.mae_s.max() * 1.18)
+    axes[0].axvline(total, color="#242d38", linewidth=1.2, linestyle="--", zorder=0)
+    axes[1].axvline(0, color="#242d38", linewidth=1)
+    limit = teams.without_ms.abs().max() * 1.4
+    axes[1].set_xlim(-limit, limit)
+    fig.suptitle("MAE по командам в 2025 году", fontsize=15, weight="bold")
+    fig.text(
+        0.5,
+        0.02,
+        "Бирюзовый — лидеры. Оранжевый — остальные. Пунктир — общая MAE.",
+        ha="center",
+        fontsize=10,
+    )
+    fig.tight_layout(rect=(0, 0.06, 1, 0.94))
     return fig

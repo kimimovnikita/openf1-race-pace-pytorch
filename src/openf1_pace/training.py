@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 def configure_torch() -> None:
     torch.manual_seed(TRAINING.seed)
-    torch.set_num_threads(1)
+    torch.set_num_threads(TRAINING.cpu_threads)
     torch.use_deterministic_algorithms(True)
 
 
@@ -51,9 +51,10 @@ def fit_network(
     *,
     seed: int = TRAINING.seed,
     variant: str = "base",
+    features: list[str] | None = None,
 ) -> tuple[PaceMLP, Encoder, pd.DataFrame]:
     """При валидации возвращает веса лучшей эпохи, при финальном обучении — последней."""
-    enc = fit_encoder(part, mode, variant)
+    enc = fit_encoder(part, mode, variant, features=features)
     x = torch.from_numpy(encode(part, mode, enc))
     y = torch.from_numpy(targets(part, mode))
     net = PaceMLP(x.shape[1], y.shape[1])
@@ -75,11 +76,12 @@ def fit_network(
             continue
         net.eval()
         with torch.inference_mode():
-            # Для секторной сети сравниваем три поправки до суммирования.
+            #при сложении ошибки +0,2 с на первом секторе и -0,2 с на втором дадут 0
             score = criterion(net(val_x), val_y).item()
         row[SELECTION_METRIC] = score
         if score < best_score:
             best_score, best_epoch = score, epoch
+            #сохраняю копию, потому что на следующей эпохе веса изменятся
             best_weights = deepcopy(net.state_dict())
         if epoch - best_epoch >= TRAINING.patience:
             break
@@ -107,7 +109,8 @@ def train_models(train: pd.DataFrame, val: pd.DataFrame, dev: pd.DataFrame) -> T
     for mode in MODES:
         _, _, histories[mode] = fit_network(train, mode, TRAINING.max_epochs, val)
         epochs[mode] = best_epoch(histories[mode])
-        logger.info("%s · выбрано эпох: %d", mode, epochs[mode])
+        logger.debug("%s, эпох: %d", mode, epochs[mode])
+        #после выбора числа эпох обучаю заново уже с гонками из val
         networks[mode], encoders[mode], final[mode] = fit_network(dev, mode, epochs[mode])
 
     design = encode(dev, "direct", encoders["direct"])

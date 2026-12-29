@@ -1,0 +1,480 @@
+session_key,driver_number,team_name,name_acronym
+9693,1,Red Bull Racing,VER
+9693,4,McLaren,NOR
+9693,5,Kick Sauber,BOR
+9693,6,Racing Bulls,HAD
+9693,7,Alpine,DOO
+9693,10,Alpine,GAS
+9693,12,Mercedes,ANT
+9693,14,Aston Martin,ALO
+9693,16,Ferrari,LEC
+9693,18,Aston Martin,STR
+9693,22,Racing Bulls,TSU
+9693,23,Williams,ALB
+9693,27,Kick Sauber,HUL
+9693,30,Red Bull Racing,LAW
+9693,31,Haas F1 Team,OCO
+9693,44,Ferrari,HAM
+9693,55,Williams,SAI
+9693,63,Mercedes,RUS
+9693,81,McLaren,PIA
+9693,87,Haas F1 Team,BEA
+9998,1,Red Bull Racing,VER
+9998,4,McLaren,NOR
+9998,5,Kick Sauber,BOR
+9998,6,Racing Bulls,HAD
+9998,7,Alpine,DOO
+9998,10,Alpine,GAS
+9998,12,Mercedes,ANT
+9998,14,Aston Martin,ALO
+9998,16,Ferrari,LEC
+9998,18,Aston Martin,STR
+9998,22,Racing Bulls,TSU
+9998,23,Williams,ALB
+9998,27,Kick Sauber,HUL
+9998,30,Red Bull Racing,LAW
+9998,31,Haas F1 Team,OCO
+9998,44,Ferrari,HAM
+9998,55,Williams,SAI
+9998,63,Mercedes,RUS
+9998,81,McLaren,PIA
+9998,87,Haas F1 Team,BEA
+10006,1,Red Bull Racing,VER
+10006,4,McLaren,NOR
+10006,5,Kick Sauber,BOR
+10006,6,Racing Bulls,HAD
+10006,7,Alpine,DOO
+10006,10,Alpine,GAS
+10006,12,Mercedes,ANT
+10006,14,Aston Martin,ALO
+10006,16,Ferrari,LEC
+10006,18,Aston Martin,STR
+10006,22,Red Bull Racing,TSU
+10006,23,Williams,ALB
+10006,27,Kick Sauber,HUL
+10006,30,Racing Bulls,LAW
+10006,31,Haas F1 Team,OCO
+10006,44,Ferrari,HAM
+10006,55,Williams,SAI
+10006,63,Mercedes,RUS
+10006,81,McLaren,PIA
+10006,87,Haas F1 Team,BEA
+10014,1,Red Bull Racing,VER
+10014,4,McLaren,NOR
+10014,5,Kick Sauber,BOR
+10014,6,Racing Bulls,HAD
+10014,7,Alpine,DOO
+10014,10,Alpine,GAS
+10014,12,Mercedes,ANT
+10014,14,Aston Martin,ALO
+10014,16,Ferrari,LEC
+10014,18,Aston Martin,STR
+10014,22,Red Bull Racing,TSU
+10014,23,Williams,ALB
+10014,27,Kick Sauber,HUL
+10014,30,Racing Bulls,LAW
+10014,31,Haas F1 Team,OCO
+10014,44,Ferrari,HAM
+10014,55,Williams,SAI
+10014,63,Mercedes,RUS
+10014,81,McLaren,PIA
+10014,87,Haas F1 Team,BEA
+10022,1,Red Bull Racing,VER
+10022,4,McLaren,NOR
+10022,5,Kick Sauber,BOR
+10022,6,Racing Bulls,HAD
+10022,7,Alpine,DOO
+10022,10,Alpine,GAS
+10022,12,Mercedes,ANT
+10022,14,Aston Martin,ALO
+10022,16,Ferrari,LEC
+10022,18,Aston Martin,STR
+10022,22,Red Bull Racing,TSU
+10022,23,Williams,ALB
+10022,27,Kick Sauber,HUL
+10022,30,Racing Bulls,LAW
+10022,31,Haas F1 Team,OCO
+10022,44,Ferrari,HAM
+10022,55,Williams,SAI
+10022,63,Mercedes,RUS
+10022,81,McLaren,PIA
+10022,87,Haas F1 Team,BEA
+10033,1,Red Bull Racing,VER
+10033,4,McLaren,NOR
+10033,5,Kick Sauber,BOR
+10033,6,Racing Bulls,HAD
+10033,7,Alpine,DOO
+10033,10,Alpine,GAS
+10033,12,Mercedes,ANT
+10033,14,Aston Martin,ALO
+10033,16,Ferrari,LEC
+10033,18,Aston Martin,STR
+10033,22,Red Bull Racing,TSU
+10033,23,Williams,ALB
+10033,27,Kick Sauber,HUL
+10033,30,Racing Bulls,LAW
+10033,31,Haas F1 Team,OCO
+10033,44,Ferrari,HAM
+10033,55,Williams,SAI
+10033,63,Mercedes,RUS
+10033,81,McLaren,PIA
+10033,87,Haas F1 Team,BEA
+9987,1,Red Bull Racing,VER
+9987,4,McLaren,NOR
+9987,5,Kick Sauber,BOR
+9987,6,Racing Bulls,HAD
+9987,10,Alpine,GAS
+9987,12,Mercedes,ANT
+9987,14,Aston Martin,ALO
+9987,16,Ferrari,LEC
+9987,18,Aston Martin,STR
+9987,22,Red Bull Racing,TSU
+9987,23,Williams,ALB
+9987,27,Kick Sauber,HUL
+9987,30,Racing Bulls,LAW
+9987,31,Haas F1 Team,OCO
+9987,43,Alpine,COL
+9987,44,Ferrari,HAM
+9987,55,Williams,SAI
+9987,63,Mercedes,RUS
+9987,81,McLaren,PIA
+9987,87,Haas F1 Team,BEA
+9979,1,Red Bull Racing,VER
+9979,4,McLaren,NOR
+9979,5,Kick Sauber,BOR
+9979,6,Racing Bulls,HAD
+9979,10,Alpine,GAS
+9979,12,Mercedes,ANT
+9979,14,Aston Martin,ALO
+9979,16,Ferrari,LEC
+9979,18,Aston Martin,STR
+9979,22,Red Bull Racing,TSU
+9979,23,Williams,ALB
+9979,27,Kick Sauber,HUL
+9979,30,Racing Bulls,LAW
+9979,31,Haas F1 Team,OCO
+9979,43,Alpine,COL
+9979,44,Ferrari,HAM
+9979,55,Williams,SAI
+9979,63,Mercedes,RUS
+9979,81,McLaren,PIA
+9979,87,Haas F1 Team,BEA
+9971,1,Red Bull Racing,VER
+9971,4,McLaren,NOR
+9971,5,Kick Sauber,BOR
+9971,6,Racing Bulls,HAD
+9971,10,Alpine,GAS
+9971,12,Mercedes,ANT
+9971,14,Aston Martin,ALO
+9971,16,Ferrari,LEC
+9971,22,Red Bull Racing,TSU
+9971,23,Williams,ALB
+9971,27,Kick Sauber,HUL
+9971,30,Racing Bulls,LAW
+9971,31,Haas F1 Team,OCO
+9971,43,Alpine,COL
+9971,44,Ferrari,HAM
+9971,55,Williams,SAI
+9971,63,Mercedes,RUS
+9971,81,McLaren,PIA
+9971,87,Haas F1 Team,BEA
+9963,1,Red Bull Racing,VER
+9963,4,McLaren,NOR
+9963,5,Kick Sauber,BOR
+9963,6,Racing Bulls,HAD
+9963,10,Alpine,GAS
+9963,12,Mercedes,ANT
+9963,14,Aston Martin,ALO
+9963,16,Ferrari,LEC
+9963,18,Aston Martin,STR
+9963,22,Red Bull Racing,TSU
+9963,23,Williams,ALB
+9963,27,Kick Sauber,HUL
+9963,30,Racing Bulls,LAW
+9963,31,Haas F1 Team,OCO
+9963,43,Alpine,COL
+9963,44,Ferrari,HAM
+9963,55,Williams,SAI
+9963,63,Mercedes,RUS
+9963,81,McLaren,PIA
+9963,87,Haas F1 Team,BEA
+9955,1,Red Bull Racing,VER
+9955,4,McLaren,NOR
+9955,5,Kick Sauber,BOR
+9955,6,Racing Bulls,HAD
+9955,10,Alpine,GAS
+9955,12,Mercedes,ANT
+9955,14,Aston Martin,ALO
+9955,16,Ferrari,LEC
+9955,18,Aston Martin,STR
+9955,22,Red Bull Racing,TSU
+9955,23,Williams,ALB
+9955,27,Kick Sauber,HUL
+9955,30,Racing Bulls,LAW
+9955,31,Haas F1 Team,OCO
+9955,43,Alpine,COL
+9955,44,Ferrari,HAM
+9955,55,Williams,SAI
+9955,63,Mercedes,RUS
+9955,81,McLaren,PIA
+9955,87,Haas F1 Team,BEA
+9947,1,Red Bull Racing,VER
+9947,4,McLaren,NOR
+9947,5,Kick Sauber,BOR
+9947,6,Racing Bulls,HAD
+9947,10,Alpine,GAS
+9947,12,Mercedes,ANT
+9947,14,Aston Martin,ALO
+9947,16,Ferrari,LEC
+9947,18,Aston Martin,STR
+9947,22,Red Bull Racing,TSU
+9947,23,Williams,ALB
+9947,27,Kick Sauber,HUL
+9947,30,Racing Bulls,LAW
+9947,31,Haas F1 Team,OCO
+9947,43,Alpine,COL
+9947,44,Ferrari,HAM
+9947,55,Williams,SAI
+9947,63,Mercedes,RUS
+9947,81,McLaren,PIA
+9947,87,Haas F1 Team,BEA
+9939,1,Red Bull Racing,VER
+9939,4,McLaren,NOR
+9939,5,Kick Sauber,BOR
+9939,6,Racing Bulls,HAD
+9939,10,Alpine,GAS
+9939,12,Mercedes,ANT
+9939,14,Aston Martin,ALO
+9939,16,Ferrari,LEC
+9939,18,Aston Martin,STR
+9939,22,Red Bull Racing,TSU
+9939,23,Williams,ALB
+9939,27,Kick Sauber,HUL
+9939,30,Racing Bulls,LAW
+9939,31,Haas F1 Team,OCO
+9939,43,Alpine,COL
+9939,44,Ferrari,HAM
+9939,55,Williams,SAI
+9939,63,Mercedes,RUS
+9939,81,McLaren,PIA
+9939,87,Haas F1 Team,BEA
+9928,1,Red Bull Racing,VER
+9928,4,McLaren,NOR
+9928,5,Kick Sauber,BOR
+9928,6,Racing Bulls,HAD
+9928,10,Alpine,GAS
+9928,12,Mercedes,ANT
+9928,14,Aston Martin,ALO
+9928,16,Ferrari,LEC
+9928,18,Aston Martin,STR
+9928,22,Red Bull Racing,TSU
+9928,23,Williams,ALB
+9928,27,Kick Sauber,HUL
+9928,30,Racing Bulls,LAW
+9928,31,Haas F1 Team,OCO
+9928,43,Alpine,COL
+9928,44,Ferrari,HAM
+9928,55,Williams,SAI
+9928,63,Mercedes,RUS
+9928,81,McLaren,PIA
+9928,87,Haas F1 Team,BEA
+9920,1,Red Bull Racing,VER
+9920,4,McLaren,NOR
+9920,5,Kick Sauber,BOR
+9920,6,Racing Bulls,HAD
+9920,10,Alpine,GAS
+9920,12,Mercedes,ANT
+9920,14,Aston Martin,ALO
+9920,16,Ferrari,LEC
+9920,18,Aston Martin,STR
+9920,22,Red Bull Racing,TSU
+9920,23,Williams,ALB
+9920,27,Kick Sauber,HUL
+9920,30,Racing Bulls,LAW
+9920,31,Haas F1 Team,OCO
+9920,43,Alpine,COL
+9920,44,Ferrari,HAM
+9920,55,Williams,SAI
+9920,63,Mercedes,RUS
+9920,81,McLaren,PIA
+9920,87,Haas F1 Team,BEA
+9912,1,Red Bull Racing,VER
+9912,4,McLaren,NOR
+9912,5,Kick Sauber,BOR
+9912,6,Racing Bulls,HAD
+9912,10,Alpine,GAS
+9912,12,Mercedes,ANT
+9912,14,Aston Martin,ALO
+9912,16,Ferrari,LEC
+9912,18,Aston Martin,STR
+9912,22,Red Bull Racing,TSU
+9912,23,Williams,ALB
+9912,27,Kick Sauber,HUL
+9912,30,Racing Bulls,LAW
+9912,31,Haas F1 Team,OCO
+9912,43,Alpine,COL
+9912,44,Ferrari,HAM
+9912,55,Williams,SAI
+9912,63,Mercedes,RUS
+9912,81,McLaren,PIA
+9912,87,Haas F1 Team,BEA
+9904,1,Red Bull Racing,VER
+9904,4,McLaren,NOR
+9904,5,Kick Sauber,BOR
+9904,6,Racing Bulls,HAD
+9904,10,Alpine,GAS
+9904,12,Mercedes,ANT
+9904,14,Aston Martin,ALO
+9904,16,Ferrari,LEC
+9904,18,Aston Martin,STR
+9904,22,Red Bull Racing,TSU
+9904,23,Williams,ALB
+9904,27,Kick Sauber,HUL
+9904,30,Racing Bulls,LAW
+9904,31,Haas F1 Team,OCO
+9904,43,Alpine,COL
+9904,44,Ferrari,HAM
+9904,55,Williams,SAI
+9904,63,Mercedes,RUS
+9904,81,McLaren,PIA
+9904,87,Haas F1 Team,BEA
+9896,1,Red Bull Racing,VER
+9896,4,McLaren,NOR
+9896,5,Kick Sauber,BOR
+9896,6,Racing Bulls,HAD
+9896,10,Alpine,GAS
+9896,12,Mercedes,ANT
+9896,14,Aston Martin,ALO
+9896,16,Ferrari,LEC
+9896,18,Aston Martin,STR
+9896,22,Red Bull Racing,TSU
+9896,23,Williams,ALB
+9896,27,Kick Sauber,HUL
+9896,30,Racing Bulls,LAW
+9896,31,Haas F1 Team,OCO
+9896,43,Alpine,COL
+9896,44,Ferrari,HAM
+9896,55,Williams,SAI
+9896,63,Mercedes,RUS
+9896,81,McLaren,PIA
+9896,87,Haas F1 Team,BEA
+9888,1,Red Bull Racing,VER
+9888,4,McLaren,NOR
+9888,5,Kick Sauber,BOR
+9888,6,Racing Bulls,HAD
+9888,10,Alpine,GAS
+9888,12,Mercedes,ANT
+9888,14,Aston Martin,ALO
+9888,16,Ferrari,LEC
+9888,18,Aston Martin,STR
+9888,22,Red Bull Racing,TSU
+9888,23,Williams,ALB
+9888,27,Kick Sauber,HUL
+9888,30,Racing Bulls,LAW
+9888,31,Haas F1 Team,OCO
+9888,43,Alpine,COL
+9888,44,Ferrari,HAM
+9888,55,Williams,SAI
+9888,63,Mercedes,RUS
+9888,81,McLaren,PIA
+9888,87,Haas F1 Team,BEA
+9877,1,Red Bull Racing,VER
+9877,4,McLaren,NOR
+9877,5,Kick Sauber,BOR
+9877,6,Racing Bulls,HAD
+9877,10,Alpine,GAS
+9877,12,Mercedes,ANT
+9877,14,Aston Martin,ALO
+9877,16,Ferrari,LEC
+9877,18,Aston Martin,STR
+9877,22,Red Bull Racing,TSU
+9877,23,Williams,ALB
+9877,27,Kick Sauber,HUL
+9877,30,Racing Bulls,LAW
+9877,31,Haas F1 Team,OCO
+9877,43,Alpine,COL
+9877,44,Ferrari,HAM
+9877,55,Williams,SAI
+9877,63,Mercedes,RUS
+9877,81,McLaren,PIA
+9877,87,Haas F1 Team,BEA
+9869,1,Red Bull Racing,VER
+9869,4,McLaren,NOR
+9869,5,Kick Sauber,BOR
+9869,6,Racing Bulls,HAD
+9869,10,Alpine,GAS
+9869,12,Mercedes,ANT
+9869,14,Aston Martin,ALO
+9869,16,Ferrari,LEC
+9869,18,Aston Martin,STR
+9869,22,Red Bull Racing,TSU
+9869,23,Williams,ALB
+9869,27,Kick Sauber,HUL
+9869,30,Racing Bulls,LAW
+9869,31,Haas F1 Team,OCO
+9869,43,Alpine,COL
+9869,44,Ferrari,HAM
+9869,55,Williams,SAI
+9869,63,Mercedes,RUS
+9869,81,McLaren,PIA
+9869,87,Haas F1 Team,BEA
+9858,1,Red Bull Racing,VER
+9858,4,McLaren,NOR
+9858,5,Kick Sauber,BOR
+9858,6,Racing Bulls,HAD
+9858,10,Alpine,GAS
+9858,12,Mercedes,ANT
+9858,14,Aston Martin,ALO
+9858,16,Ferrari,LEC
+9858,18,Aston Martin,STR
+9858,22,Red Bull Racing,TSU
+9858,23,Williams,ALB
+9858,27,Kick Sauber,HUL
+9858,30,Racing Bulls,LAW
+9858,31,Haas F1 Team,OCO
+9858,43,Alpine,COL
+9858,44,Ferrari,HAM
+9858,55,Williams,SAI
+9858,63,Mercedes,RUS
+9858,81,McLaren,PIA
+9858,87,Haas F1 Team,BEA
+9850,1,Red Bull Racing,VER
+9850,4,McLaren,NOR
+9850,5,Kick Sauber,BOR
+9850,6,Racing Bulls,HAD
+9850,10,Alpine,GAS
+9850,12,Mercedes,ANT
+9850,14,Aston Martin,ALO
+9850,16,Ferrari,LEC
+9850,18,Aston Martin,STR
+9850,22,Red Bull Racing,TSU
+9850,23,Williams,ALB
+9850,27,Kick Sauber,HUL
+9850,30,Racing Bulls,LAW
+9850,31,Haas F1 Team,OCO
+9850,43,Alpine,COL
+9850,44,Ferrari,HAM
+9850,55,Williams,SAI
+9850,63,Mercedes,RUS
+9850,81,McLaren,PIA
+9850,87,Haas F1 Team,BEA
+9839,1,Red Bull Racing,VER
+9839,4,McLaren,NOR
+9839,5,Kick Sauber,BOR
+9839,6,Racing Bulls,HAD
+9839,10,Alpine,GAS
+9839,12,Mercedes,ANT
+9839,14,Aston Martin,ALO
+9839,16,Ferrari,LEC
+9839,18,Aston Martin,STR
+9839,22,Red Bull Racing,TSU
+9839,23,Williams,ALB
+9839,27,Kick Sauber,HUL
+9839,30,Racing Bulls,LAW
+9839,31,Haas F1 Team,OCO
+9839,43,Alpine,COL
+9839,44,Ferrari,HAM
+9839,55,Williams,SAI
+9839,63,Mercedes,RUS
+9839,81,McLaren,PIA
+9839,87,Haas F1 Team,BEA

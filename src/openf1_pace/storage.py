@@ -35,7 +35,7 @@ class Models:
         networks = {}
         for mode in MODES:
             weights = torch.load(directory / f"{mode}.pt", map_location="cpu", weights_only=True)
-            # Старые файлы использовали nn.Sequential с числовыми ключами.
+            #старые файлы использовали nn.Sequential с числовыми ключами.
             if "layers.0.weight" in weights:
                 weights = {
                     k.replace("layers.0.", "hidden.").replace("layers.2.", "output."): v

@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import sys
 from pathlib import Path
 
 from .paths import DEFAULT_OUTPUT, DEFAULT_SOURCE
@@ -26,6 +27,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     args = parse_args()
-    run(args.input, args.output, experiments=not args.baseline_only)
+    try:
+        run(args.input, args.output, experiments=not args.baseline_only)
+    except (OSError, ValueError) as error:
+        logging.getLogger(__name__).error("%s", error)
+        raise SystemExit(1) from error

@@ -9,12 +9,14 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = PACKAGE_DIR.parents[1]
 
 if PACKAGE_DIR.parent.name == "src":
-    DEFAULT_SOURCE = PROJECT_ROOT / "data" / DATASET.filename
+    DATA_DIR = PROJECT_ROOT / "data"
     DEFAULT_OUTPUT = PROJECT_ROOT / "outputs"
 else:
-    # При установке с --target папка share лежит рядом с пакетом.
-    relative = Path("share") / "openf1-pace" / DATASET.filename
-    DEFAULT_SOURCE = PACKAGE_DIR.parent / relative
-    if not DEFAULT_SOURCE.is_file():
-        DEFAULT_SOURCE = Path(sysconfig.get_path("data")) / relative
+    #при установке с --target папка share лежит рядом с пакетом
+    relative = Path("share") / "openf1-pace"
+    DATA_DIR = PACKAGE_DIR.parent / relative
+    if not (DATA_DIR / DATASET.filename).is_file():
+        DATA_DIR = Path(sysconfig.get_path("data")) / relative
     DEFAULT_OUTPUT = Path.home() / "openf1-pace" / "outputs"
+
+DEFAULT_SOURCE = DATA_DIR / DATASET.filename

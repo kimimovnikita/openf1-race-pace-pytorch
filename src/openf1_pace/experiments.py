@@ -1,4 +1,4 @@
-"""Парное сравнение наборов признаков на одних и тех же гонках и seed."""
+"""Сравнение прогнозов на одинаковых гонках и seed."""
 
 import logging
 from dataclasses import dataclass
@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .config import KEY, LAP_TARGET, MODES, STUDY, TRAINING, VARIANTS
+from .config import FEATURE_STUDY, KEY, LAP_TARGET, STUDY, TRAINING, Experiment
 from .evaluation import measures
 from .features import Splits
 from .model import predict
@@ -25,15 +25,17 @@ def lap_metrics(truth: pd.Series, predicted: np.ndarray) -> dict[str, float]:
     }
 
 
-def validate_variants(train: pd.DataFrame, val: pd.DataFrame) -> pd.DataFrame:
+def validate_variants(
+    train: pd.DataFrame, val: pd.DataFrame, experiment: Experiment = FEATURE_STUDY
+) -> pd.DataFrame:
     """Число эпох подбирается для каждой комбинации сети, группы признаков и seed."""
     configure_torch()
     rows = []
-    for mode in MODES:
-        for variant in VARIANTS:
+    for mode in experiment.modes:
+        for variant, features in experiment.features.items():
             for seed in STUDY.seeds:
                 net, enc, curve = fit_network(
-                    train, mode, TRAINING.max_epochs, val, seed=seed, variant=variant
+                    train, mode, TRAINING.max_epochs, val, seed=seed, features=features
                 )
                 prediction = predict(net, val, mode, enc).sum(axis=1)
                 rows.append(
@@ -45,17 +47,20 @@ def validate_variants(train: pd.DataFrame, val: pd.DataFrame) -> pd.DataFrame:
                         **lap_metrics(val[LAP_TARGET], prediction),
                     )
                 )
-            logger.info("Валидация · %s · %s", mode, variant)
+            logger.debug("Валидация %s %s", mode, variant)
     return pd.DataFrame(rows)
 
 
-def validation_table(validation: pd.DataFrame) -> pd.DataFrame:
+def validation_table(
+    validation: pd.DataFrame, experiment: Experiment = FEATURE_STUDY
+) -> pd.DataFrame:
     table = validation.pivot_table(index="variant", columns="mode", values="MAE_s", aggfunc="mean")
-    return table.reindex(index=list(VARIANTS), columns=list(MODES))
+    return table.reindex(index=list(experiment.features), columns=list(experiment.modes))
 
 
 def compare_baseline(scores: pd.DataFrame) -> pd.DataFrame:
     """Положительная разница означает, что MAE нового варианта меньше исходной."""
+    #сравниваю с базой на том же seed, чтобы учесть разброс между запусками
     keys = ["mode", "seed"]
     base = scores.loc[scores["variant"].eq("base"), [*keys, "MAE_s", "RMSE_s"]]
     result = scores.merge(base, on=keys, how="left", suffixes=("", "_base"), validate="many_to_one")
@@ -67,13 +72,18 @@ def compare_baseline(scores: pd.DataFrame) -> pd.DataFrame:
 
 
 def evaluate_variants(
-    dev: pd.DataFrame, test: pd.DataFrame, validation: pd.DataFrame
+    dev: pd.DataFrame,
+    test: pd.DataFrame,
+    validation: pd.DataFrame,
+    experiment: Experiment = FEATURE_STUDY,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Повторное обучение на всех гонках до тестового сезона с фиксированным числом эпох."""
     rows, columns = [], {}
     for (mode, variant), runs in validation.groupby(["mode", "variant"], sort=False):
         for run in runs.itertuples(index=False):
-            net, enc, _ = fit_network(dev, mode, run.epochs, seed=run.seed, variant=variant)
+            net, enc, _ = fit_network(
+                dev, mode, run.epochs, seed=run.seed, features=experiment.features[variant]
+            )
             prediction = predict(net, test, mode, enc).sum(axis=1)
             rows.append(
                 dict(
@@ -85,11 +95,10 @@ def evaluate_variants(
                 )
             )
             columns[f"{mode}_{variant}_{run.seed}"] = prediction
-        logger.info("Тест · %s · %s", mode, variant)
+        logger.debug("Тест %s %s", mode, variant)
     predictions = test[KEY + [LAP_TARGET, "lap_std"]].join(pd.DataFrame(columns, index=test.index))
-    if predictions.isna().any().any() or len(columns) != len(MODES) * len(VARIANTS) * len(
-        STUDY.seeds
-    ):
+    expected = len(experiment.modes) * len(experiment.features) * len(STUDY.seeds)
+    if predictions.isna().any().any() or len(columns) != expected:
         raise ValueError("Неполный набор прогнозов")
     return compare_baseline(pd.DataFrame(rows)), predictions
 
@@ -124,8 +133,8 @@ class Study:
     summary: pd.DataFrame
 
 
-def run_study(parts: Splits) -> Study:
-    validation = validate_variants(parts.train, parts.val)
-    val_mae = validation_table(validation)
-    scores, predictions = evaluate_variants(parts.dev, parts.test, validation)
+def run_study(parts: Splits, experiment: Experiment = FEATURE_STUDY) -> Study:
+    validation = validate_variants(parts.train, parts.val, experiment)
+    val_mae = validation_table(validation, experiment)
+    scores, predictions = evaluate_variants(parts.dev, parts.test, validation, experiment)
     return Study(validation, scores, predictions, summarize_scores(scores, val_mae))

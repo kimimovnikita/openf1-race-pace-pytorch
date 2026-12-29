@@ -70,7 +70,7 @@ def restart_after_red(events: list[Event], index: int) -> bool:
         return True
     if message not in RESUMES:
         return False
-    # Если для этой же попытки указан старт, границу ставим по нему.
+    #если для этой же попытки указан старт, границу ставим по нему.
     for later in events[index + 1 :]:
         if later.message in STARTS:
             return False
@@ -90,7 +90,7 @@ class ControlState:
         if "SAFETY CAR IN THIS LAP" in event.message:
             self.ending = True
             if event.lap is not None:
-                # Объявление об уходе SC ещё не означает, что гонка возобновилась.
+                #объявление об уходе SC ещё не означает, что гонка возобновилась.
                 boundary = leader_starts.get(event.lap + 1)
                 if pd.notna(boundary) and boundary > event.time:
                     self.boundary = boundary

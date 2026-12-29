@@ -8,15 +8,17 @@ import pandas as pd
 from .config import (
     CLEANING,
     DATASET,
+    DRS,
+    FEATURE_STUDY,
     KEY,
     LAP_TARGET,
     LAPS,
+    PEDALS,
     PEERS,
     SEASONS,
     SECTOR_TARGETS,
     SPEED,
     SPLITS,
-    VARIANTS,
     Mode,
 )
 
@@ -34,6 +36,7 @@ def split_data(data: pd.DataFrame, calendar: pd.DataFrame) -> Splits:
     data = data.sort_values(KEY).reset_index(drop=True)
     if "date_start" in calendar:
         calendar = calendar.sort_values("date_start")
+    #номера сессий идут не по порядку, поэтому сортирую гонки по дате
     before_test = calendar.loc[calendar.year.lt(DATASET.test_year), "session_key"]
     val_races = before_test.tail(DATASET.validation_races).tolist()
     dev = data.loc[data.year.lt(DATASET.test_year)].copy()
@@ -44,8 +47,8 @@ def split_data(data: pd.DataFrame, calendar: pd.DataFrame) -> Splits:
         dev.loc[holdout].copy(),
     )
     test = data.loc[data.year.eq(DATASET.test_year)].copy()
-    for a, b in [(train, val), (train, test), (val, test)]:
-        if not set(a.session_key).isdisjoint(b.session_key):
+    for first, second in [(train, val), (train, test), (val, test)]:
+        if not set(first.session_key).isdisjoint(second.session_key):
             raise ValueError("Одна гонка попала в разные выборки")
     if (
         set(val.session_key) != set(val_races)
@@ -106,9 +109,13 @@ def numeric_features(
     )
 
 
-def fit_encoder(frame: pd.DataFrame, mode: Mode, variant: str = "base") -> Encoder:
+def fit_encoder(
+    frame: pd.DataFrame, mode: Mode, variant: str = "base", *, features: list[str] | None = None
+) -> Encoder:
     """Медианы, масштабы и словари категорий считаются только по обучающим гонкам."""
-    features = VARIANTS[variant]
+    features = FEATURE_STUDY.features[variant] if features is None else features
+    if set(features).intersection([LAP_TARGET, *SECTOR_TARGETS]):
+        raise ValueError("Целевое время попало во входные признаки")
     numbers = numeric_features(frame, mode, features)
     medians = np.nanmedian(numbers, axis=0)
     filled = np.where(np.isnan(numbers), medians, numbers)
@@ -128,8 +135,8 @@ def encode(frame: pd.DataFrame, mode: Mode, encoder: Encoder) -> np.ndarray:
     numbers = numeric_features(frame, mode, features)
     filled = np.where(np.isnan(numbers), encoder["medians"], numbers)
     scaled = (filled - encoder["center"]) / encoder["scale"]
-    # Индикатор позволяет отличить восстановленный замер от реального.
-    missing = [f for f in features if f in SPEED or f in PEERS]
+    #по флагу сеть отличит пропуск от реального замера
+    missing = [f for f in features if f in SPEED or f in PEERS or f in DRS or f in PEDALS]
     flags = frame[missing].isna().to_numpy()
     circuits = frame.circuit_key.to_numpy()[:, None] == np.array(encoder["circuits"])
     compounds = frame.compound.to_numpy()[:, None] == np.array(encoder["compounds"])
@@ -141,4 +148,5 @@ def encode(frame: pd.DataFrame, mode: Mode, encoder: Encoder) -> np.ndarray:
 
 def targets(frame: pd.DataFrame, mode: Mode) -> np.ndarray:
     columns = [LAP_TARGET] if mode == "direct" else SECTOR_TARGETS
+    #было 90 с, стало 89,8 с, значит поправка равна -0,2 с
     return frame[columns].to_numpy(dtype=np.float64) - history_matrices(frame, mode)[0]

@@ -58,23 +58,23 @@ def load_bundle(source: Path) -> tuple[RawData, pd.DataFrame]:
 
 
 def raw_summary(raw: RawData, calendar: pd.DataFrame) -> pd.DataFrame:
-    raw_cover = []
-    for r in calendar.itertuples(index=False):
-        tables = raw[r.session_key]
+    coverage = []
+    for race in calendar.itertuples(index=False):
+        tables = raw[race.session_key]
         for key in ["laps", "pit", "stints", "race_control"]:
             table = tables[key]
             if table.empty:
                 if key != "pit":
-                    raise ValueError(f"{r.session_key}: пустая таблица {key}")
+                    raise ValueError(f"{race.session_key}: пустая таблица {key}")
             else:
-                if not table["session_key"].eq(r.session_key).all():
-                    raise ValueError(f"{r.session_key}: неверная сессия в {key}")
+                if not table["session_key"].eq(race.session_key).all():
+                    raise ValueError(f"{race.session_key}: неверная сессия в {key}")
         laps = tables["laps"]
-        raw_cover.append(
+        coverage.append(
             {
-                "year": r.year,
-                "session_key": r.session_key,
-                "circuit": r.circuit_short_name,
+                "year": race.year,
+                "session_key": race.session_key,
+                "circuit": race.circuit_short_name,
                 "laps": len(laps),
                 "pit": len(tables["pit"]),
                 "stints": len(tables["stints"]),
@@ -86,7 +86,7 @@ def raw_summary(raw: RawData, calendar: pd.DataFrame) -> pd.DataFrame:
                 ).sum(),
             }
         )
-    return pd.DataFrame(raw_cover)
+    return pd.DataFrame(coverage)
 
 
 def normal_laps(data: pd.DataFrame) -> pd.Series:
@@ -112,22 +112,24 @@ def make_examples(data: pd.DataFrame, race: Race) -> tuple[pd.DataFrame, pd.Data
     """В одном окне все круги принадлежат одному отрезку одного пилота."""
     data = data.sort_values(["driver_number", "lap_number"]).copy()
     data["normal"] = normal_laps(data)
-    g = data.groupby("driver_number", sort=False)
+    by_driver = data.groupby("driver_number", sort=False)
 
     rows = data[["driver_number", "lap_number"]].rename(columns={"lap_number": "target_lap"}).copy()
     rows["year"] = race.year
     rows["session_key"] = race.session_key
     rows["circuit_key"] = race.circuit_key
-    rows["last_lap"] = g["lap_number"].shift()
-    rows["compound"] = g["compound"].shift()
-    rows["tyre_age_at_finish"] = g["tyre_age_at_finish"].shift()
+    #для прогноза 12-го круга беру возраст шин на конец 11-го
+    rows["last_lap"] = by_driver["lap_number"].shift()
+    rows["compound"] = by_driver["compound"].shift()
+    rows["tyre_age_at_finish"] = by_driver["tyre_age_at_finish"].shift()
     keep = data["normal"].copy()
     for lag in LAGS:
-        keep &= g["normal"].shift(lag).eq(True)
-        keep &= g["lap_number"].shift(lag).eq(data["lap_number"] - lag)
-        keep &= g["stint_number"].shift(lag).eq(data["stint_number"])
+        keep &= by_driver["normal"].shift(lag).eq(True)
+        keep &= by_driver["lap_number"].shift(lag).eq(data["lap_number"] - lag)
+        #после пита состав может остаться тем же, поэтому сравниваю номера отрезков
+        keep &= by_driver["stint_number"].shift(lag).eq(data["stint_number"])
         for col in TIMES:
-            rows[f"{col}_prev{lag}"] = g[col].shift(lag)
+            rows[f"{col}_prev{lag}"] = by_driver[col].shift(lag)
     for col in TIMES:
         rows[f"target_{col}"] = data[col]
     rows = rows.loc[keep].reset_index(drop=True)
